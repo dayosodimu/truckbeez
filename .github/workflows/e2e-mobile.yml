@@ -45,7 +45,7 @@ jobs:
       run:
         working-directory: e2e/mobile
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -69,10 +69,10 @@ jobs:
       # The build under test talks to staging. Only the URL; the app never holds API keys (docs/secrets.md).
       EXPO_PUBLIC_API_URL: ${{ vars.STAGING_API_URL }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Check out the app source
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           ref: ${{ inputs.app_ref || github.sha }}
           path: app-src
