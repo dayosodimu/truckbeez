@@ -46,7 +46,7 @@ jobs:
         working-directory: e2e/mobile
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
       # No lockfile yet: npm registry access is needed to generate it. Switch to `npm ci` once committed.
@@ -90,7 +90,7 @@ jobs:
             echo "$msg" >> "$GITHUB_STEP_SUMMARY"
           fi
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         if: steps.app.outputs.present == 'true'
         with:
           node-version: 22
