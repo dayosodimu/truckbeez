@@ -7,6 +7,8 @@ import {
   HERE_GOODS_BY_DIVISION,
   HERE_HAZARDOUS_GOODS,
   inhalationAssumedClasses,
+  ASSUMED_TUNNEL_CATEGORY,
+  effectiveTunnelCategory,
   hazmatSafetyAssumptions,
   INHALATION_ASSUMED_CLASSES,
   toHereHazardousGoods,
@@ -85,6 +87,11 @@ describe("buildHereRouteUrl", () => {
     const p = params({ ...DRY_VAN, hazmatClasses: [3, 1, 4], tunnelCategory: "D" });
     expect(p.get("vehicle[shippedHazardousGoods]")).toBe("explosive,flammable");
     expect(p.get("vehicle[tunnelCategory]")).toBe("D");
+  });
+
+  it("@routing-safety BR-73 sends tunnel category B for a hazmat load that doesn't declare one", () => {
+    expect(params({ ...DRY_VAN, hazmatClasses: [3] }).get("vehicle[tunnelCategory]")).toBe("B");
+    expect(params({ ...DRY_VAN, hazmatClasses: [1, 7] }).get("vehicle[tunnelCategory]")).toBe("B");
   });
 });
 
@@ -176,6 +183,7 @@ describe("@routing-safety HERE never sees a smaller, lighter or cleaner truck", 
     { name: "tanker, class 3 flammable", truck: { ...DRY_VAN, heightM: 3.4036, hazmatClasses: [3], tunnelCategory: "D" } },
     { name: "oversize 14'6\"", truck: { ...DRY_VAN, heightM: 4.4196, widthM: 3.6576, grossWeightKg: 54431.1, axleCount: 7 } },
     { name: "every hazmat class", truck: { ...DRY_VAN, hazmatClasses: [...HAZMAT_CLASSES], tunnelCategory: "B" } },
+    { name: "class 3 tanker, tunnel category not given (BR-73)", truck: { ...DRY_VAN, hazmatClasses: [3] } },
   ];
 
   it.each(profiles)("@routing-safety $name", ({ truck }) => {
@@ -189,7 +197,9 @@ describe("@routing-safety HERE never sees a smaller, lighter or cleaner truck", 
     for (const hazmatClass of truck.hazmatClasses) {
       for (const good of HERE_GOODS_BY_CLASS[hazmatClass]) expect(sent).toContain(good);
     }
-    expect(p.get("vehicle[tunnelCategory]") ?? undefined).toBe(truck.tunnelCategory);
+    // A hazmat load is never sent with less tunnel protection than declared, or with none (BR-73).
+    const expectedTunnel = truck.tunnelCategory ?? (truck.hazmatClasses.length > 0 ? "B" : undefined);
+    expect(p.get("vehicle[tunnelCategory]") ?? undefined).toBe(expectedTunnel);
   });
 
   it.each(HAZMAT_CLASSES)("@routing-safety hazmat class %i maps to at least one valid HERE category", (hazmatClass) => {
@@ -204,9 +214,25 @@ describe("@routing-safety HERE never sees a smaller, lighter or cleaner truck", 
       expect(HERE_GOODS_BY_CLASS[hazmatClass]).toContain("poisonousInhalation");
     }
     for (const hazmatClass of HAZMAT_CLASSES) {
-      const reported = hazmatSafetyAssumptions({ hazmatClasses: [hazmatClass] }).length > 0;
+      const reported = hazmatSafetyAssumptions({ hazmatClasses: [hazmatClass] }).some(
+        (a) => a.code === "HAZMAT_INHALATION_ASSUMED"
+      );
       expect(reported).toBe(INHALATION_ASSUMED_CLASSES.includes(hazmatClass));
     }
+  });
+
+  it("@routing-safety BR-73 the tunnel assumption is reported exactly when B is sent in place of a missing category", () => {
+    expect(ASSUMED_TUNNEL_CATEGORY).toBe("B");
+    for (const hazmatClass of HAZMAT_CLASSES) {
+      for (const tunnelCategory of [undefined, "B", "C", "D", "E"] as const) {
+        const decl = { hazmatClasses: [hazmatClass], tunnelCategory };
+        const reported = hazmatSafetyAssumptions(decl).some((a) => a.code === "TUNNEL_CATEGORY_ASSUMED");
+        expect(reported).toBe(tunnelCategory === undefined);
+        expect(effectiveTunnelCategory(decl)).toBe(tunnelCategory ?? "B");
+      }
+    }
+    expect(effectiveTunnelCategory({ hazmatClasses: [] })).toBeUndefined();
+    expect(hazmatSafetyAssumptions({ hazmatClasses: [] })).toEqual([]);
   });
 
   it("@routing-safety inhalation hazards are assumed for classes 2 and 6 until the division is captured", () => {

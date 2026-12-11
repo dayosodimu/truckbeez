@@ -1,6 +1,6 @@
 import type { RouteInstruction, RouteRequest } from "@truckbeez/shared";
 import { decodeFlexiblePolyline } from "./flexiblePolyline.js";
-import { toHereHazardousGoods } from "./hazmat.js";
+import { effectiveTunnelCategory, toHereHazardousGoods } from "./hazmat.js";
 import {
   RoutingProviderError,
   type RevealableSecret,
@@ -72,8 +72,11 @@ export function buildHereRouteUrl(request: RouteRequest, apiKey: string): URL {
   if (goods.length > 0) {
     params.set("vehicle[shippedHazardousGoods]", goods.join(","));
   }
-  if (truck.tunnelCategory) {
-    params.set("vehicle[tunnelCategory]", truck.tunnelCategory);
+  // A hazmat load with no declared category is sent as B, the strictest (BR-73): leaving it
+  // out would let HERE route the load through tunnels with no ADR restriction at all.
+  const tunnelCategory = effectiveTunnelCategory(truck);
+  if (tunnelCategory) {
+    params.set("vehicle[tunnelCategory]", tunnelCategory);
   }
 
   params.set("apiKey", apiKey);

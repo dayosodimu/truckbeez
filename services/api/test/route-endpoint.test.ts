@@ -128,7 +128,7 @@ describe("POST /api/route", () => {
   it("reports no safety assumptions for a load that needs none", async () => {
     const res = await request(appWithHere(compliantRoute()))
       .post("/api/route")
-      .send(routeRequest({ ...DRY_VAN, hazmatClasses: [3] }));
+      .send(routeRequest({ ...DRY_VAN, hazmatClasses: [3], tunnelCategory: "D" }));
     expect(res.status).toBe(200);
     expect(res.body.safetyAssumptions).toEqual([]);
   });
@@ -140,7 +140,7 @@ describe("POST /api/route", () => {
   ])("@routing-safety tells the driver classes %j are routed as inhalation hazards", async (declared, assumed) => {
     const res = await request(appWithHere(compliantRoute()))
       .post("/api/route")
-      .send(routeRequest({ ...DRY_VAN, hazmatClasses: declared as never }));
+      .send(routeRequest({ ...DRY_VAN, hazmatClasses: declared as never, tunnelCategory: "B" }));
     expect(res.status).toBe(200);
     expect(res.body.safetyAssumptions).toEqual([
       { code: "HAZMAT_INHALATION_ASSUMED", hazmatClasses: assumed, message: expect.stringContaining("inhalation hazard") },
@@ -150,7 +150,7 @@ describe("POST /api/route", () => {
   it("@routing-safety BR-59: a declared 2.2 load is not told about an inhalation assumption", async () => {
     const res = await request(appWithHere(compliantRoute()))
       .post("/api/route")
-      .send(routeRequest({ ...DRY_VAN, hazmatClasses: [2], hazmatDivisions: ["2.2"] }));
+      .send(routeRequest({ ...DRY_VAN, hazmatClasses: [2], hazmatDivisions: ["2.2"], tunnelCategory: "C" }));
     expect(res.status).toBe(200);
     expect(res.body.safetyAssumptions).toEqual([]);
   });
@@ -173,6 +173,64 @@ describe("POST /api/route", () => {
     expect(res.status).toBe(422);
     expect(res.body.error.details.safetyAssumptions[0].code).toBe("HAZMAT_INHALATION_ASSUMED");
     expect(JSON.stringify(res.body)).not.toMatch(/geometry|polyline/);
+  });
+
+  describe("@routing-safety BR-73 a hazmat load with no tunnel category", () => {
+    const hereUrl = (fetchFn: { mock: { calls: unknown[][] } }) => new URL(String(fetchFn.mock.calls[0][0]));
+    const tunnelAssumption = {
+      code: "TUNNEL_CATEGORY_ASSUMED",
+      hazmatClasses: [3, 9],
+      message: expect.stringContaining("category B"),
+    };
+
+    it("@routing-safety BR-73 is routed as tunnel category B and the driver is told", async () => {
+      const fetchFn = vi.fn(fetchReturning(jsonResponse(compliantRoute())));
+      const res = await request(appWithFetch(fetchFn as unknown as typeof fetch))
+        .post("/api/route")
+        .send(routeRequest({ ...DRY_VAN, hazmatClasses: [9, 3] }));
+      expect(res.status).toBe(200);
+      expect(hereUrl(fetchFn).searchParams.get("vehicle[tunnelCategory]")).toBe("B");
+      expect(res.body.safetyAssumptions).toEqual([tunnelAssumption]);
+    });
+
+    it("@routing-safety BR-73 keeps the tunnel assumption on a 422 so the driver knows why", async () => {
+      const notice = { title: "Violated avoid tunnel.", code: "violatedAvoidTunnel", severity: "critical" };
+      const res = await request(appWithHere(violatingRoute(notice)))
+        .post("/api/route")
+        .send(routeRequest({ ...DRY_VAN, hazmatClasses: [3, 9] }));
+      expect(res.status).toBe(422);
+      expect(res.body.error.details.safetyAssumptions).toEqual([tunnelAssumption]);
+      expect(JSON.stringify(res.body)).not.toMatch(/geometry|polyline/);
+    });
+
+    it("@routing-safety BR-73 reports both assumptions for a class 2 load with no division or category", async () => {
+      const res = await request(appWithHere(compliantRoute()))
+        .post("/api/route")
+        .send(routeRequest({ ...DRY_VAN, hazmatClasses: [2] }));
+      expect(res.status).toBe(200);
+      expect(res.body.safetyAssumptions.map((a: { code: string }) => a.code)).toEqual([
+        "HAZMAT_INHALATION_ASSUMED",
+        "TUNNEL_CATEGORY_ASSUMED",
+      ]);
+    });
+
+    it("@routing-safety BR-73 a declared category is sent as given, with no tunnel assumption", async () => {
+      const fetchFn = vi.fn(fetchReturning(jsonResponse(compliantRoute())));
+      const res = await request(appWithFetch(fetchFn as unknown as typeof fetch))
+        .post("/api/route")
+        .send(routeRequest({ ...DRY_VAN, hazmatClasses: [3], tunnelCategory: "E" }));
+      expect(res.status).toBe(200);
+      expect(hereUrl(fetchFn).searchParams.get("vehicle[tunnelCategory]")).toBe("E");
+      expect(res.body.safetyAssumptions).toEqual([]);
+    });
+
+    it("@routing-safety BR-73 a load with no hazmat gets no tunnel category and no assumption", async () => {
+      const fetchFn = vi.fn(fetchReturning(jsonResponse(compliantRoute())));
+      const res = await request(appWithFetch(fetchFn as unknown as typeof fetch)).post("/api/route").send(routeRequest());
+      expect(res.status).toBe(200);
+      expect(hereUrl(fetchFn).searchParams.has("vehicle[tunnelCategory]")).toBe(false);
+      expect(res.body.safetyAssumptions).toEqual([]);
+    });
   });
 
   it("serves the demo route in APP_ENV=unit when no key is configured", async () => {

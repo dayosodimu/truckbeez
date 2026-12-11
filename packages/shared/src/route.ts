@@ -66,6 +66,10 @@ export const truckProfileSchema = z
       .refine((classes) => new Set(classes).size === classes.length, {
         message: "Hazmat classes must not repeat",
       }),
+    /**
+     * Optional. A hazmat load without it is routed as category B, the strictest, and the
+     * response says so with a TUNNEL_CATEGORY_ASSUMED safety assumption (BR-73).
+     */
     tunnelCategory: tunnelCategorySchema.optional(),
     /**
      * Optional (BR-59). Omit when unknown: classes 2 and 6 are then routed as inhalation
@@ -139,7 +143,7 @@ export interface RouteInstruction {
  * Shown to the driver with the route (or with "no safe route") so a longer route, or no
  * route, is never a silent surprise. Removed per code as the profile gains the detail.
  */
-export type SafetyAssumptionCode = "HAZMAT_INHALATION_ASSUMED";
+export type SafetyAssumptionCode = "HAZMAT_INHALATION_ASSUMED" | "TUNNEL_CATEGORY_ASSUMED";
 
 export interface SafetyAssumption {
   code: SafetyAssumptionCode;
@@ -186,4 +190,6 @@ export const MESSAGES = {
   demoRouteSuffix: "(demo route)",
   hazmatInhalationAssumed:
     "Your gas or toxic load is routed as an inhalation hazard because your truck profile doesn't say its hazmat division or whether it's an inhalation hazard. Some roads and tunnels may be avoided.",
+  tunnelCategoryAssumed:
+    "Your hazmat load is routed with the strictest tunnel rules (category B) because your truck profile doesn't say its tunnel category. Some tunnels may be avoided.",
 } as const;

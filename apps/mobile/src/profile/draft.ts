@@ -170,8 +170,8 @@ export function checkDraft(draft: ProfileDraft): DraftCheck {
     grossWeightKg: stored.grossWeightKg!,
     axleCount: draft.axles!,
     hazmatClasses: draft.hazmat ? draft.hazmatClasses : [],
-    // "Not sure" sends the strictest category (BR-29 §6; BR-73 owner decision pending): a hazmat
-    // load must never be routed with less tunnel protection than it may need.
+    // "Not sure" sends the strictest category (BR-29 §6): a hazmat load must never be routed with
+    // less tunnel protection than it may need. The API applies the same default (BR-73).
     ...(draft.hazmat ? { tunnelCategory: draft.tunnel === 'notSure' ? 'B' : draft.tunnel } : {}),
   });
   if (!parsed.success) {
