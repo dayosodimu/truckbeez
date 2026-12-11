@@ -6,6 +6,8 @@ import {
   type ApiErrorCode,
   type RouteResponse,
 } from "@truckbeez/shared";
+import { DEFAULT_ROUTE_LIMITS } from "../config.js";
+import { greatCircleKm } from "./distance.js";
 import { hazmatSafetyAssumptions } from "./hazmat.js";
 import { redact, type Secret } from "../secrets.js";
 import { RoutingProviderError, type RoutingProvider } from "./types.js";
@@ -22,7 +24,9 @@ export function createRouteRouter(
   provider: RoutingProvider,
   logger: RouteLogger = console,
   /** Redacted from every log line as defence in depth (PR #15 review F4). */
-  secrets: readonly (Secret | undefined)[] = []
+  secrets: readonly (Secret | undefined)[] = [],
+  /** BR-75: refuse trips longer than this before spending a HERE call on them. */
+  { maxDistanceKm }: { maxDistanceKm: number } = { maxDistanceKm: DEFAULT_ROUTE_LIMITS.maxDistanceKm }
 ): Router {
   const router = Router();
 
@@ -30,6 +34,12 @@ export function createRouteRouter(
     const parsed = routeRequestSchema.safeParse(req.body);
     if (!parsed.success) {
       sendError(res, 400, "INVALID_REQUEST", MESSAGES.invalidRequest, parsed.error.flatten());
+      return;
+    }
+
+    const distanceKm = greatCircleKm(parsed.data.origin, parsed.data.destination);
+    if (distanceKm > maxDistanceKm) {
+      sendError(res, 400, "ROUTE_TOO_LONG", MESSAGES.routeTooLong, { maxDistanceKm, distanceKm: Math.round(distanceKm) });
       return;
     }
 

@@ -132,8 +132,12 @@ describe("BR-64 origin and destination", () => {
     expect(here.fetchFn).not.toHaveBeenCalled();
   });
 
-  it("accepts the coordinate extremes", async () => {
-    const res = await post({ origin: { lat: -90, lng: -180 }, destination: { lat: 90, lng: 180 }, truck: DRY_VAN });
+  // Same-pole pairs: pole to pole is ~20,000 km, which the BR-75 distance cap refuses.
+  it.each([
+    ["the south pole", { lat: -90, lng: -180 }, { lat: -90, lng: 180 }],
+    ["the north pole", { lat: 90, lng: -180 }, { lat: 90, lng: 180 }],
+  ])("accepts the coordinate extremes at %s", async (_pole, origin, destination) => {
+    const res = await post({ origin, destination, truck: DRY_VAN });
     expect(res.status).toBe(200);
   });
 

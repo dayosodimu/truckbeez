@@ -1,5 +1,6 @@
 import express, { type ErrorRequestHandler, type Express } from "express";
 import type { Config } from "./config.js";
+import { createRateLimiter } from "./rateLimit.js";
 import { createRoutingProvider, type RoutingProvider } from "./routing/index.js";
 import { createRouteRouter, type RouteLogger } from "./routing/router.js";
 import { redact } from "./secrets.js";
@@ -14,6 +15,13 @@ export function createApp(config: Config, deps: AppDeps = {}): Express {
   const routingProvider = deps.routingProvider ?? createRoutingProvider(config);
   const app = express();
   app.disable("x-powered-by");
+  // req.ip (used by the rate limit) comes from X-Forwarded-For only for the proxies we run.
+  if (config.trustProxyHops > 0) app.set("trust proxy", config.trustProxyHops);
+
+  // BR-75: counted before the body is parsed, so a flood is turned away as cheaply as possible.
+  const { rateLimitMax, rateLimitWindowSeconds, maxDistanceKm } = config.routeLimits;
+  app.use("/api/route", createRateLimiter({ max: rateLimitMax, windowMs: rateLimitWindowSeconds * 1000 }));
+
   app.use(express.json({ limit: "100kb" }));
 
   // Liveness: the process is up. Used by the container HEALTHCHECK.
@@ -27,7 +35,10 @@ export function createApp(config: Config, deps: AppDeps = {}): Express {
   });
 
   // Truck-safe routing (UC-03 / UC-04, ADR-0001).
-  app.use("/api/route", createRouteRouter(routingProvider, deps.logger, Object.values(config.secrets)));
+  app.use(
+    "/api/route",
+    createRouteRouter(routingProvider, deps.logger, Object.values(config.secrets), { maxDistanceKm })
+  );
 
   app.use((_req, res) => {
     res.status(404).json({ error: "Not found" });

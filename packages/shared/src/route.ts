@@ -168,7 +168,11 @@ export type ApiErrorCode =
   | "NO_SAFE_ROUTE"
   | "ROUTING_PROVIDER_ERROR"
   | "NOT_FOUND"
-  | "INTERNAL_ERROR";
+  | "INTERNAL_ERROR"
+  /** Too many route requests from this client; back off per the Retry-After header (BR-75). */
+  | "RATE_LIMITED"
+  /** Origin and destination are further apart than the API will route in one request (BR-75). */
+  | "ROUTE_TOO_LONG";
 
 export interface ApiError {
   error: {
@@ -183,6 +187,8 @@ export const MESSAGES = {
   invalidRequest: "Couldn't plan a route. Check your truck details.",
   noSafeRoute: "No truck-safe route found for this vehicle.",
   routingProviderError: "Couldn't reach the routing service. Try again.",
+  rateLimited: "Too many route requests. Wait a minute and try again.",
+  routeTooLong: "That trip is too long to plan as one route. Pick a closer destination.",
   demoRouteSuffix: "(demo route)",
   hazmatInhalationAssumed:
     "Your gas or toxic load is routed as an inhalation hazard because your truck profile doesn't say its hazmat division or whether it's an inhalation hazard. Some roads and tunnels may be avoided.",
