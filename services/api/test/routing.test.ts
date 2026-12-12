@@ -459,7 +459,12 @@ describe("@routing-safety BR-74 classes that can be water hazards or combustible
 
   it("@routing-safety BR-74 the new categories add no inhalation assumption", () => {
     for (const hazmatClass of [3, 4, 5, 8, 9] as const) {
-      expect(hazmatSafetyAssumptions({ hazmatClasses: [hazmatClass] })).toEqual([]);
+      // Only the inhalation code: with no tunnel category these loads also get BR-73's
+      // TUNNEL_CATEGORY_ASSUMED, which is covered by its own tests.
+      const inhalation = hazmatSafetyAssumptions({ hazmatClasses: [hazmatClass] }).filter(
+        (a) => a.code === "HAZMAT_INHALATION_ASSUMED"
+      );
+      expect(inhalation).toEqual([]);
     }
   });
 });
