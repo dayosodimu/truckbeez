@@ -83,7 +83,7 @@ describe("buildHereRouteUrl", () => {
 
   it("sends each HERE hazmat category once, sorted, plus the tunnel category", () => {
     const p = params({ ...DRY_VAN, hazmatClasses: [3, 1, 4], tunnelCategory: "D" });
-    expect(p.get("vehicle[shippedHazardousGoods]")).toBe("explosive,flammable");
+    expect(p.get("vehicle[shippedHazardousGoods]")).toBe("combustible,explosive,flammable,harmfulToWater");
     expect(p.get("vehicle[tunnelCategory]")).toBe("D");
   });
 });
@@ -262,7 +262,7 @@ describe("@routing-safety BR-59 hazmat divisions and the inhalation-hazard flag"
   });
 
   it("@routing-safety a declared inhalation hazard is sent for any class (e.g. a class 8 PIH)", () => {
-    expect(goods({ hazmatClasses: [8], inhalationHazard: true })).toEqual(["corrosive", "poisonousInhalation"]);
+    expect(goods({ hazmatClasses: [8], inhalationHazard: true })).toEqual(["corrosive", "harmfulToWater", "poisonousInhalation"]);
     expect(goods({ hazmatClasses: [8] })).not.toContain("poisonousInhalation");
   });
 
@@ -402,5 +402,38 @@ describe("createRoutingProvider", () => {
   it("demo provider is always marked as a demo", async () => {
     const result = await createDemoProvider().route(routeRequest());
     expect(result.kind === "ok" && result.route.isDemo).toBe(true);
+  });
+});
+
+describe("@routing-safety BR-74 classes that can be water hazards or combustible are restricted as such", () => {
+  // ADR-0003 S3: over-restricting is acceptable, under-restricting is not. HERE does not imply
+  // one category from another, so every restriction a class could fall under must be sent.
+  const sent = (hazmatClasses: TruckProfile["hazmatClasses"]) =>
+    params({ ...DRY_VAN, hazmatClasses, tunnelCategory: "D" }).get("vehicle[shippedHazardousGoods]")?.split(",") ?? [];
+
+  it.each([
+    [3, ["combustible", "flammable", "harmfulToWater"]],
+    [4, ["combustible", "flammable"]],
+    [5, ["flammable", "organic", "other"]],
+    [8, ["corrosive", "harmfulToWater"]],
+    [9, ["harmfulToWater", "other"]],
+  ] as const)("@routing-safety BR-74 class %i sends %j", (hazmatClass, expected) => {
+    expect(toHereHazardousGoods({ hazmatClasses: [hazmatClass] })).toEqual(expected);
+    expect(sent([hazmatClass])).toEqual(expected);
+  });
+
+  it("@routing-safety BR-74 a class 3 load is kept off roads closed to combustible or water-hazard cargo", () => {
+    expect(sent([3])).toEqual(expect.arrayContaining(["combustible", "harmfulToWater"]));
+  });
+
+  it("@routing-safety BR-74 every class that may burn sends flammable, and every class that may pollute water sends harmfulToWater", () => {
+    for (const hazmatClass of [2, 3, 4, 5] as const) expect(HERE_GOODS_BY_CLASS[hazmatClass]).toContain("flammable");
+    for (const hazmatClass of [3, 6, 8, 9] as const) expect(HERE_GOODS_BY_CLASS[hazmatClass]).toContain("harmfulToWater");
+  });
+
+  it("@routing-safety BR-74 the new categories add no inhalation assumption", () => {
+    for (const hazmatClass of [3, 4, 5, 8, 9] as const) {
+      expect(hazmatSafetyAssumptions({ hazmatClasses: [hazmatClass] })).toEqual([]);
+    }
   });
 });

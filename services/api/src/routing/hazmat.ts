@@ -29,20 +29,29 @@ export type HazmatDeclaration = Pick<TruckProfile, "hazmatClasses" | "hazmatDivi
  * HERE categories sent for each UN hazard class when its division is NOT known.
  *
  * Where a class spans several HERE categories, every matching one is sent: routing around
- * one restriction too many is safe, routing through one is a P0 bug.
+ * one restriction too many is safe, routing through one is a P0 bug (ADR-0003 S3).
+ * HERE does not map one category onto another (a `combustible` load is not kept off roads
+ * closed to `flammable`), so each restriction a load could fall under is sent explicitly.
  * Classes 2 and 6 also send `poisonousInhalation` because without a division the load may be
  * 2.3 or a 6.1 inhalation hazard (ADR-0003 decision 3, safety assumptions S1 and S2).
+ *
+ * BR-74 (S3, "restrict more when unsure"):
+ * - 3 adds `combustible`: a combustible liquid (49 CFR 173.120(b)) can ship under class 3.
+ * - 4 adds `combustible`: flammable solids and dangerous-when-wet loads burn the same way.
+ * - 5 adds `flammable`: oxidizers and organic peroxides intensify or start fires.
+ * - 3, 8 and 9 add `harmfulToWater`: many fuels, solvents, acids and class 9 marine
+ *   pollutants (49 CFR 171.8) are water hazards, and the class alone can't rule it out.
  */
 export const HERE_GOODS_BY_CLASS: Record<HazmatClass, readonly HereHazardousGood[]> = {
   1: ["explosive"],
   2: ["gas", "flammable", "poisonousInhalation"],
-  3: ["flammable"],
-  4: ["flammable"],
-  5: ["organic", "other"],
+  3: ["flammable", "combustible", "harmfulToWater"],
+  4: ["flammable", "combustible"],
+  5: ["organic", "other", "flammable"],
   6: ["poison", "harmfulToWater", "poisonousInhalation"],
   7: ["radioactive"],
-  8: ["corrosive"],
-  9: ["other"],
+  8: ["corrosive", "harmfulToWater"],
+  9: ["other", "harmfulToWater"],
 };
 
 /**
