@@ -17,13 +17,39 @@ export interface Secrets {
   stripeWebhookSecret?: Secret;
 }
 
+/** BR-75: limits on POST /api/route, which spends HERE budget on every call. */
+export interface RouteLimits {
+  /** Route requests one client address may make per window. */
+  rateLimitMax: number;
+  rateLimitWindowSeconds: number;
+  /** Straight-line distance between origin and destination above which a route is refused. */
+  maxDistanceKm: number;
+}
+
 export interface Config {
   appEnv: AppEnv;
   port: number;
   version: string;
   stripeMode: "test" | "live";
   secrets: Secrets;
+  routeLimits: RouteLimits;
+  /**
+   * Proxies in front of the API whose X-Forwarded-For entry is trusted (Express "trust proxy").
+   * 0 means req.ip is the TCP peer. Deployed environments sit behind a load balancer and the
+   * nginx edge (docs/deployment.md, deploy/nginx/edge.conf), so they default to 2. If the
+   * hosting differs, set TRUST_PROXY_HOPS to match: too few and every client shares one
+   * rate-limit bucket; too many and a client can forge its address.
+   */
+  trustProxyHops: number;
 }
+
+/** 20 route calculations a minute (docs/sdlc/06-api-specification.md). */
+export const DEFAULT_ROUTE_LIMITS: RouteLimits = {
+  rateLimitMax: 20,
+  rateLimitWindowSeconds: 60,
+  // Covers any trip inside the contiguous US (its longest straight line is under 4,700 km).
+  maxDistanceKm: 5000,
+};
 
 const VALID_ENVS: AppEnv[] = ["unit", "staging", "preprod", "prod", "development"];
 const DEPLOYED_ENVS: AppEnv[] = ["staging", "preprod", "prod"];
@@ -87,13 +113,36 @@ export function loadConfig(
   }
   checkStripeKeyMode(secrets.stripeSecretKey, stripeMode);
 
+  const routeLimits: RouteLimits = {
+    rateLimitMax: positiveInteger(env, "ROUTE_RATE_LIMIT_MAX", DEFAULT_ROUTE_LIMITS.rateLimitMax),
+    rateLimitWindowSeconds: positiveInteger(env, "ROUTE_RATE_LIMIT_WINDOW_SECONDS", DEFAULT_ROUTE_LIMITS.rateLimitWindowSeconds),
+    maxDistanceKm: positiveInteger(env, "ROUTE_MAX_DISTANCE_KM", DEFAULT_ROUTE_LIMITS.maxDistanceKm),
+  };
+  const trustProxyHops = nonNegativeInteger(env, "TRUST_PROXY_HOPS", deployed ? 2 : 0);
+
   return {
     appEnv,
     port,
     version: env.APP_VERSION ?? "dev",
     stripeMode,
     secrets,
+    routeLimits,
+    trustProxyHops,
   };
+}
+
+function positiveInteger(env: NodeJS.ProcessEnv, name: string, fallback: number): number {
+  const value = nonNegativeInteger(env, name, fallback);
+  // 0 would switch a limit off; there is deliberately no way to do that from config.
+  if (value === 0) throw new Error(`Invalid ${name} "0". Expected a whole number above 0`);
+  return value;
+}
+
+function nonNegativeInteger(env: NodeJS.ProcessEnv, name: string, fallback: number): number {
+  const raw = env[name]?.trim();
+  if (!raw) return fallback;
+  if (!/^\d+$/.test(raw)) throw new Error(`Invalid ${name} "${env[name]}". Expected a whole number`);
+  return Number(raw);
 }
 
 /** A live Stripe key outside prod (or a test key in prod) is a misconfiguration, not a warning. */
