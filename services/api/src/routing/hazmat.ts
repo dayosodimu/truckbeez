@@ -4,6 +4,7 @@ import {
   type HazmatDivision,
   type SafetyAssumption,
   type TruckProfile,
+  type TunnelCategory,
 } from "@truckbeez/shared";
 
 /** Every value HERE Routing v8 accepts for `vehicle[shippedHazardousGoods]`. */
@@ -23,7 +24,30 @@ export const HERE_HAZARDOUS_GOODS = [
 export type HereHazardousGood = (typeof HERE_HAZARDOUS_GOODS)[number];
 
 /** The hazmat part of a truck profile: everything the mapping reads. */
-export type HazmatDeclaration = Pick<TruckProfile, "hazmatClasses" | "hazmatDivisions" | "inhalationHazard">;
+export type HazmatDeclaration = Pick<
+  TruckProfile,
+  "hazmatClasses" | "hazmatDivisions" | "inhalationHazard" | "tunnelCategory"
+>;
+
+/**
+ * Tunnel category assumed for a hazmat load whose profile doesn't give one (BR-73 option a).
+ * B is the most restrictive ADR code, so the load is never routed through a tunnel it may be
+ * barred from. The app already sends B when the driver picks "Not sure" (BR-29 §6).
+ */
+export const ASSUMED_TUNNEL_CATEGORY: TunnelCategory = "B";
+
+/**
+ * The tunnel category to send to the routing engine: the declared one, B for a hazmat load
+ * with none, and nothing for a load with no hazmat (no ADR tunnel restriction applies).
+ */
+export function effectiveTunnelCategory(decl: HazmatDeclaration): TunnelCategory | undefined {
+  if (decl.tunnelCategory) return decl.tunnelCategory;
+  return decl.hazmatClasses.length > 0 ? ASSUMED_TUNNEL_CATEGORY : undefined;
+}
+
+/** True when the tunnel category is sent only because the profile lacks it (BR-73). */
+export const tunnelCategoryAssumed = (decl: HazmatDeclaration): boolean =>
+  decl.hazmatClasses.length > 0 && !decl.tunnelCategory;
 
 /**
  * HERE categories sent for each UN hazard class when its division is NOT known.
@@ -112,9 +136,19 @@ export function inhalationAssumedClasses(decl: HazmatDeclaration): HazmatClass[]
   return decl.hazmatClasses.filter((c) => resolveClass(c, decl).inhalationAssumed).sort((a, b) => a - b);
 }
 
-/** The assumptions to report to the driver for this profile (ADR-0003 decision 3, S1–S3). */
+/** The assumptions to report to the driver for this profile (ADR-0003 decision 3, S1–S3; BR-73). */
 export function hazmatSafetyAssumptions(decl: HazmatDeclaration): SafetyAssumption[] {
+  const assumptions: SafetyAssumption[] = [];
   const assumed = inhalationAssumedClasses(decl);
-  if (assumed.length === 0) return [];
-  return [{ code: "HAZMAT_INHALATION_ASSUMED", hazmatClasses: assumed, message: MESSAGES.hazmatInhalationAssumed }];
+  if (assumed.length > 0) {
+    assumptions.push({ code: "HAZMAT_INHALATION_ASSUMED", hazmatClasses: assumed, message: MESSAGES.hazmatInhalationAssumed });
+  }
+  if (tunnelCategoryAssumed(decl)) {
+    assumptions.push({
+      code: "TUNNEL_CATEGORY_ASSUMED",
+      hazmatClasses: [...decl.hazmatClasses].sort((a, b) => a - b),
+      message: MESSAGES.tunnelCategoryAssumed,
+    });
+  }
+  return assumptions;
 }
