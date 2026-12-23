@@ -82,7 +82,11 @@ ENV NODE_ENV=production \
 # plain node). Removing them drops their bundled dependencies, which carry
 # HIGH CVEs (pacote, sigstore, ip-address, brace-expansion, picomatch), and
 # leaves no package manager inside the production container.
-RUN apk add --no-cache tini \
+# `apk upgrade` first pulls in Alpine security fixes published after the node base
+# image was built (e.g. busybox CVE-2026-124747, fixed in 1.38.0-r12, which failed
+# the Trivy gate on 2026-12-21). The scan step below still guards the result.
+RUN apk upgrade --no-cache \
+ && apk add --no-cache tini \
  && rm -rf /usr/local/lib/node_modules/npm /usr/local/lib/node_modules/corepack \
            /usr/local/bin/npm /usr/local/bin/npx /usr/local/bin/corepack \
            /opt/yarn* /usr/local/bin/yarn /usr/local/bin/yarnpkg
