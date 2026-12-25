@@ -4,6 +4,7 @@ import { adbGeoFixArgs, simctlStartArgs } from "../../src/support/geo.js";
 import { distanceM, loadGpx, parseGpx, resample, trackLengthM } from "../../src/support/gpx.js";
 import { TEST_ID, testIdSelector } from "../../src/support/selectors.js";
 import { TID } from "../../src/testIds.js";
+import { classifyAnrTitle } from "../../src/support/systemDialogs.js";
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -159,5 +160,20 @@ describe("TID registry", () => {
     walk(TID);
     const missing = fixed.filter((id) => !src.includes(id));
     assert.deepEqual(missing, [], "testIDs the app doesn't have: update apps/mobile in the same PR");
+  });
+});
+
+describe("classifyAnrTitle", () => {
+  it("dismisses other apps' ANR dialogs and fails on ours", () => {
+    assert.deepEqual(classifyAnrTitle("Pixel Launcher isn't responding"), { kind: "other-app", title: "Pixel Launcher isn't responding" });
+    assert.deepEqual(classifyAnrTitle("System UI isn’t responding"), { kind: "other-app", title: "System UI isn’t responding" });
+    assert.equal(classifyAnrTitle("TruckBeez isn't responding").kind, "app-under-test");
+    assert.equal(classifyAnrTitle("truckbeez isn't responding").kind, "app-under-test");
+  });
+
+  it("ignores every other dialog", () => {
+    for (const t of [undefined, "", "Allow TruckBeez to access this device's location?", "Update available"]) {
+      assert.equal(classifyAnrTitle(t).kind, "none", String(t));
+    }
   });
 });

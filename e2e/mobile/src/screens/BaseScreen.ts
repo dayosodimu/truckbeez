@@ -1,4 +1,5 @@
 import { byTestId } from "../support/selectors.js";
+import { dismissSystemAnr } from "../support/systemDialogs.js";
 
 /** Default explicit-wait budgets. No hard sleeps anywhere in the suite. */
 export const WAIT = {
@@ -18,10 +19,14 @@ export abstract class BaseScreen {
   }
 
   async waitUntilShown(timeout: number = WAIT.ui): Promise<this> {
-    await this.root.waitForDisplayed({
-      timeout,
-      timeoutMsg: `Screen "${this.rootId}" not shown within ${timeout} ms`,
-    });
+    // Each poll first clears another app's "isn't responding" dialog that may cover this one.
+    await browser.waitUntil(
+      async () => {
+        await dismissSystemAnr();
+        return this.root.isDisplayed();
+      },
+      { timeout, interval: 1_000, timeoutMsg: `Screen "${this.rootId}" not shown within ${timeout} ms` },
+    );
     return this;
   }
 
