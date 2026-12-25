@@ -3,6 +3,7 @@ import express from "express";
 import request from "supertest";
 import { createApp, safeErrorHandler } from "../src/app.js";
 import { loadConfig } from "../src/config.js";
+import { authEnv } from "./helpers/auth.js";
 import { fakeSecret, fakeStripeKey, fakeUrl } from "./helpers/fakeSecrets.js";
 
 describe("api health endpoints", () => {
@@ -37,6 +38,7 @@ describe("loadConfig", () => {
     DATABASE_URL: fakeUrl("postgres"),
     REDIS_URL: fakeUrl("rediss"),
     HERE_API_KEY: fakeSecret(),
+    ...authEnv(),
   });
 
   it.each([undefined, "", "development", "unit"])(

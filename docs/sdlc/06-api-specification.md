@@ -89,10 +89,11 @@ POST /v1/routes
 | --- | --- | --- |
 | 400 | VALIDATION_FAILED | Show field errors |
 | 401 | TOKEN_EXPIRED | Refresh once, then sign out |
+| 401 | AUTH_REQUIRED, INVALID_TOKEN | Send the driver to sign in (BR-82; `WWW-Authenticate: Bearer` is set) |
 | 403 | FORBIDDEN, PLAN_REQUIRED | Show upgrade or access message |
 | 404 | NOT_FOUND, ROUTE_NOT_FOUND | Explain and offer to edit truck profile |
 | 409 | ALREADY_IN_FLEET | Ask driver to leave current fleet |
-| 429 | RATE_LIMITED | Back off per Retry-After |
+| 429 | RATE_LIMITED | Back off per Retry-After. Route requests are limited per address and, when signed in, per driver (BR-75, BR-82) |
 | 502 / 503 | ROUTING_PROVIDER_DOWN | Keep last route, retry with backoff |
 
 ## API testing

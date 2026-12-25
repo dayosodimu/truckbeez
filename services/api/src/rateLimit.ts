@@ -1,4 +1,4 @@
-import type { RequestHandler } from "express";
+import type { Request, RequestHandler } from "express";
 import { MESSAGES } from "@truckbeez/shared";
 import { sendError } from "./routing/router.js";
 
@@ -13,6 +13,8 @@ export interface RateLimitOptions {
    */
   maxClients?: number;
   now?: () => number;
+  /** The bucket a request counts against. Defaults to the client address (clientKey). */
+  key?: (req: Request) => string;
 }
 
 export const DEFAULT_MAX_CLIENTS = 100_000;
@@ -22,14 +24,15 @@ export const DEFAULT_MAX_CLIENTS = 100_000;
  * Retry-After header (docs/sdlc/06-api-specification.md).
  *
  * State lives in this process, so with N replicas a client can make up to N × max requests
- * per window. A shared Redis limiter (threat model T14) and a per-user limit (once accounts
- * land, BR-3/BR-45) are follow-ups.
+ * per window. A shared Redis limiter (threat model T14) is a follow-up. BR-82 adds a second
+ * instance keyed by the signed-in driver (see app.ts).
  */
 export function createRateLimiter({
   max,
   windowMs,
   maxClients = DEFAULT_MAX_CLIENTS,
   now = Date.now,
+  key = (req) => clientKey(req.ip),
 }: RateLimitOptions): RequestHandler {
   const windows = new Map<string, { start: number; count: number }>();
   let lastSweep = now();
@@ -45,8 +48,8 @@ export function createRateLimiter({
     const t = now();
     if (t - lastSweep >= windowMs) sweep(t);
 
-    const key = clientKey(req.ip);
-    let w = windows.get(key);
+    const bucket = key(req);
+    let w = windows.get(bucket);
     if (!w || t - w.start >= windowMs) {
       if (!w && windows.size >= maxClients) sweep(t);
       if (!w && windows.size >= maxClients) {
@@ -55,7 +58,7 @@ export function createRateLimiter({
         return;
       }
       w = { start: t, count: 0 };
-      windows.set(key, w);
+      windows.set(bucket, w);
     }
 
     w.count += 1;

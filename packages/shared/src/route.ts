@@ -176,7 +176,13 @@ export type ApiErrorCode =
   /** Too many route requests from this client; back off per the Retry-After header (BR-75). */
   | "RATE_LIMITED"
   /** Origin and destination are further apart than the API will route in one request (BR-75). */
-  | "ROUTE_TOO_LONG";
+  | "ROUTE_TOO_LONG"
+  /** No access token: sign in (BR-82). */
+  | "AUTH_REQUIRED"
+  /** The access token is not valid for this API: sign in again (BR-82). */
+  | "INVALID_TOKEN"
+  /** The access token has expired: refresh once, then sign in (BR-82, API spec 401). */
+  | "TOKEN_EXPIRED";
 
 export interface ApiError {
   error: {
@@ -201,6 +207,9 @@ export const MESSAGES = {
   routingProviderError: "Couldn't reach the routing service. Try again.",
   rateLimited: "Too many route requests. Wait a minute and try again.",
   routeTooLong: "That trip is too long to plan as one route. Pick a closer destination.",
+  authRequired: "Sign in to plan a route.",
+  invalidToken: "Your sign-in isn't valid. Sign in again.",
+  tokenExpired: "Your sign-in has expired. Sign in again.",
   demoRouteSuffix: "(demo route)",
   hazmatInhalationAssumed:
     "Your gas or toxic load is routed as an inhalation hazard because your truck profile doesn't say its hazmat division or whether it's an inhalation hazard. Some roads and tunnels may be avoided.",
