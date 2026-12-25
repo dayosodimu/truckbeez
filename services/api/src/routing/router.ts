@@ -1,9 +1,11 @@
 import { Router, type Response } from "express";
+import type { ZodError } from "zod";
 import {
   MESSAGES,
   routeRequestSchema,
   type ApiError,
   type ApiErrorCode,
+  type InvalidRequestDetails,
   type RouteResponse,
 } from "@truckbeez/shared";
 import { DEFAULT_ROUTE_LIMITS } from "../config.js";
@@ -19,6 +21,21 @@ export const sendError = (res: Response, status: number, code: ApiErrorCode, mes
   res.status(status).json(body);
 };
 
+/**
+ * BR-77: like zod's `flatten()`, but keyed by the full path ("truck.heightM") rather than the
+ * top-level key ("truck"), so a client can highlight the exact field. Values are never echoed:
+ * zod's message for a bad enum value quotes it, so that one is reworded.
+ */
+export function invalidRequestDetails(error: ZodError): InvalidRequestDetails {
+  const details: InvalidRequestDetails = { formErrors: [], fieldErrors: {} };
+  for (const issue of error.issues) {
+    const message = issue.code === "invalid_enum_value" ? `Must be one of: ${issue.options.join(", ")}` : issue.message;
+    if (issue.path.length === 0) details.formErrors.push(message);
+    else (details.fieldErrors[issue.path.join(".")] ??= []).push(message);
+  }
+  return details;
+}
+
 /** `POST /api/route`: UC-03 plan a truck-safe route, UC-04 no truck-safe route available. */
 export function createRouteRouter(
   provider: RoutingProvider,
@@ -33,7 +50,7 @@ export function createRouteRouter(
   router.post("/", async (req, res) => {
     const parsed = routeRequestSchema.safeParse(req.body);
     if (!parsed.success) {
-      sendError(res, 400, "INVALID_REQUEST", MESSAGES.invalidRequest, parsed.error.flatten());
+      sendError(res, 400, "INVALID_REQUEST", MESSAGES.invalidRequest, invalidRequestDetails(parsed.error));
       return;
     }
 

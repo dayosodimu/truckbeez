@@ -9,7 +9,7 @@
  *
  * Traceability: UC-03 (plan a truck-safe route), UC-04 (no truck-safe route), ADR-0003.
  * Known bugs are pinned with `it.fails` so they turn red the moment they are fixed and the
- * test must be flipped: BR-71, BR-72.
+ * test must be flipped: BR-72.
  */
 import request from "supertest";
 import { describe, expect, it, vi } from "vitest";
@@ -223,14 +223,36 @@ describe("BR-64 success contract (UC-03)", () => {
 });
 
 describe("BR-64 error contract (UC-04 and failures)", () => {
-  it("400 names the failing top-level field under details without echoing the value", async () => {
+  it("BR-77 400 names the failing field by its full path without echoing the value", async () => {
     const res = await post(routeRequest({ ...DRY_VAN, heightM: 987.654 }));
     expect(res.status).toBe(400);
     expectErrorEnvelope(res.body, "INVALID_REQUEST");
-    // zod flatten() keeps top-level keys only, so a bad heightM is reported under "truck".
-    // Nested paths (truck.heightM) would let the profile editor highlight the field: see PR notes.
-    expect(Object.keys(res.body.error.details.fieldErrors)).toEqual(["truck"]);
+    expect(res.body.error.details).toEqual({ formErrors: [], fieldErrors: { "truck.heightM": [expect.any(String)] } });
     expect(JSON.stringify(res.body)).not.toContain("987.654");
+  });
+
+  it("BR-77 400 names every failing field, including list items and coordinates", async () => {
+    const body = { ...routeRequest({ ...DRY_VAN, axleCount: 1, hazmatClasses: [3, 10 as never] }), origin: { lat: 91, lng: 0 } };
+    const res = await post(body);
+    expect(res.status).toBe(400);
+    expect(Object.keys(res.body.error.details.fieldErrors).sort()).toEqual([
+      "origin.lat",
+      "truck.axleCount",
+      "truck.hazmatClasses.1",
+    ]);
+  });
+
+  it("BR-77 400 lists the allowed values for a bad tunnel category without echoing the one sent", async () => {
+    const res = await post({ ...routeRequest(), truck: { ...DRY_VAN, tunnelCategory: "not-a-category" } });
+    expect(res.status).toBe(400);
+    expect(res.body.error.details.fieldErrors).toEqual({ "truck.tunnelCategory": ["Must be one of: B, C, D, E"] });
+    expect(JSON.stringify(res.body)).not.toContain("not-a-category");
+  });
+
+  it("BR-77 400 reports a body that isn't an object under formErrors", async () => {
+    const res = await post([]);
+    expect(res.status).toBe(400);
+    expect(res.body.error.details).toEqual({ formErrors: [expect.any(String)], fieldErrors: {} });
   });
 
   it("422 NO_SAFE_ROUTE uses the envelope, with reasons and safetyAssumptions in details", async () => {
