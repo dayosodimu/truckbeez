@@ -8,8 +8,8 @@
  * request (@truckbeez/shared route contract), so its validation is tested through this endpoint.
  *
  * Traceability: UC-03 (plan a truck-safe route), UC-04 (no truck-safe route), ADR-0003.
- * Known bugs are pinned with `it.fails` so they turn red the moment they are fixed and the
- * test must be flipped: BR-72.
+ * Pin a known bug with `it.fails`, so it turns red the moment the bug is fixed and the test
+ * must be flipped. None are pinned now.
  */
 import request from "supertest";
 import { describe, expect, it, vi } from "vitest";
@@ -162,6 +162,7 @@ describe("BR-64 request transport", () => {
   it("rejects a body over the 100 kb limit with 413", async () => {
     const res = await post({ ...routeRequest(), padding: "x".repeat(110 * 1024) });
     expect(res.status).toBe(413);
+    expectErrorEnvelope(res.body, "INVALID_REQUEST");
   });
 
   it("does not route a form-encoded body", async () => {
@@ -279,19 +280,18 @@ describe("BR-64 error contract (UC-04 and failures)", () => {
     expectErrorEnvelope(res.body, "ROUTING_PROVIDER_ERROR");
   });
 
-  // Known bug BR-72: the app-level 404 and the generic error handler use { error: "text" },
-  // not the { error: { code, message } } envelope. When fixed, change `it.fails` to `it`.
-  it.fails("BR-72 unknown paths answer with the error envelope (NOT_FOUND)", async () => {
+  it("BR-72 unknown paths answer with the error envelope (NOT_FOUND)", async () => {
     const res = await request(appWithHere().app).get("/api/nope");
     expect(res.status).toBe(404);
     expectErrorEnvelope(res.body, "NOT_FOUND");
   });
 
-  it.fails("BR-72 a malformed JSON body answers with the error envelope", async () => {
+  it("BR-72 a malformed JSON body answers with the error envelope", async () => {
     const res = await request(appWithHere().app)
       .post("/api/route")
       .set("Content-Type", "application/json")
       .send("{");
+    expect(res.status).toBe(400);
     expectErrorEnvelope(res.body, "INVALID_REQUEST");
   });
 });

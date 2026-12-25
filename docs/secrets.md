@@ -25,7 +25,7 @@ The deploy workflow writes `ENV_FILE` to `deploy/env/<env>.env` on the host with
 - **No silent "development" in production:** the runtime image sets `NODE_ENV=production`, and the API **refuses to start** there unless `APP_ENV` is `staging`, `preprod` or `prod`. A missing `APP_ENV` never falls back to development (which would skip every check below).
 - **No placeholders when deployed:** in staging, preprod and prod the API **refuses to start** if a secret, or a URL's password, is still a placeholder (`<postgres-password>`, `change-me`, `your-key`, `xxxx`, …). Error messages name the variable, never the value.
 - **Stripe mode must match the key:** `STRIPE_MODE=live` is only allowed in prod and requires a `sk_live_`/`rk_live_` key. Everywhere else needs a test key.
-- **Safe errors:** clients get `{"error": "Something went wrong."}`. Server logs keep the detail with every known secret, URL credential, `?apiKey=`-style parameter and bearer token redacted.
+- **Safe errors:** clients get `{"error": {"code": "INTERNAL_ERROR", "message": "Something went wrong."}}`. Server logs keep the detail with every known secret, URL credential, `?apiKey=`-style parameter and bearer token redacted.
 
 ## Never put a secret in the mobile app
 

@@ -24,10 +24,10 @@ describe("api health endpoints", () => {
     expect(res.headers["x-powered-by"]).toBeUndefined();
   });
 
-  it("answers unknown paths with a plain 404", async () => {
+  it("answers unknown paths with a 404 in the error envelope (BR-72)", async () => {
     const res = await request(app).get("/.env");
     expect(res.status).toBe(404);
-    expect(res.body).toEqual({ error: "Not found" });
+    expect(res.body).toEqual({ error: { code: "NOT_FOUND", message: "Not found." } });
   });
 });
 
@@ -137,7 +137,7 @@ describe("safeErrorHandler", () => {
 
     const res = await request(app).get("/boom");
     expect(res.status).toBe(500);
-    expect(res.body).toEqual({ error: "Something went wrong." });
+    expect(res.body).toEqual({ error: { code: "INTERNAL_ERROR", message: "Something went wrong." } });
     expect(JSON.stringify(res.body)).not.toContain(key);
     expect(logs.join("\n")).toContain("upstream failed");
     expect(logs.join("\n")).not.toContain(key);
@@ -158,7 +158,7 @@ describe("safeErrorHandler and request bodies", () => {
     const body = `${fakeSecret()}-not-json`;
     const res = await request(app).post("/login").set("Content-Type", "application/json").send(body);
     expect(res.status).toBe(400);
-    expect(res.body).toEqual({ error: "Bad request." });
+    expect(res.body).toEqual({ error: { code: "INVALID_REQUEST", message: "Bad request." } });
     expect(logs.join("\n")).toContain("entity.parse.failed");
     expect(logs.join("\n")).not.toContain(body.slice(0, 12));
   });
