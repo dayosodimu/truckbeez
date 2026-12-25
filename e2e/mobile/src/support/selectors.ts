@@ -5,7 +5,7 @@
  *   `accessibility id` strategy (`~id`) finds it.
  * - Android: RN maps `testID` to the view's resource-id, while `accessibility id`
  *   matches content-desc (the screen-reader label). So we use a UiSelector on the
- *   resource-id instead, matching it with or without a `<package>:id/` prefix. We never
+ *   resource-id instead (React Native sets the bare testID, no package prefix). We never
  *   put testIDs into accessibilityLabel: that would make TalkBack read "map.view" to drivers.
  *
  * IDs are the app's dot.case testIDs (apps/mobile/TESTIDS.md), e.g. `route.panel`.
@@ -15,8 +15,9 @@
 export function testIdSelector(id: string, platform: "ios" | "android" = currentPlatform()): string {
   if (!TEST_ID.test(id)) throw new Error(`Invalid testID "${id}": use the app's dot.case IDs (apps/mobile/TESTIDS.md)`);
   if (platform === "ios") return `~${id}`;
-  const escaped = id.replace(/[.*+?^${}()|[\]\\-]/g, "\\\\$&");
-  return `android=new UiSelector().resourceIdMatches("^(.+:id/)?${escaped}$")`;
+  // RN sets the bare testID as the resource-id (no "<package>:id/" prefix): seen in the
+  // emulator's page source, BR-86. An exact match, so no regex escaping is involved.
+  return `android=new UiSelector().resourceId("${id}")`;
 }
 
 /** dot.case segments: `route.panel`, `truckProfile.height.preset.13-6`, `truckProfile.hazmat.class.3`. */
