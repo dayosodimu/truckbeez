@@ -1,0 +1,77 @@
+# Live US tunnel ban test (BR-12, docs/qa/tunnel-ban-live-test.md): asks HERE for 62 real truck
+# routes and checks that hazmat loads stay out of the US tunnels that ban them.
+#
+# Only a person can start it: `workflow_dispatch` is the ONLY trigger, on purpose. Never add
+# pull_request, push or schedule here: each live run spends HERE requests. The runner also
+# refuses to go live on any other event.
+#
+# Without SEND in the confirm box, it only lists the requests and never sees the key.
+
+name: tunnel-ban-live
+
+on:
+  workflow_dispatch:
+    inputs:
+      confirm:
+        description: "Type SEND to send 62 requests to HERE. Leave empty to only list them."
+        required: false
+        default: ""
+      departure_date:
+        description: "Optional weekday to route for, like 2027-01-12. Empty picks the next midweek day."
+        required: false
+        default: ""
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tunnel-ban-live
+  cancel-in-progress: false
+
+jobs:
+  tunnel-bans:
+    name: US tunnel bans against HERE
+    # Reviewed code only: a branch can't use the key before it's merged.
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install from the lockfile (no install scripts)
+        run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Build @truckbeez/shared
+        run: npm run build:shared
+
+      - name: List the requests (sends nothing)
+        working-directory: services/api
+        env:
+          DEPARTURE_DATE: ${{ inputs.departure_date }}
+        run: npx --no-install tsx test/live/tunnelBans/cli.ts --departure-date "$DEPARTURE_DATE"
+
+      - name: Run the live test
+        if: inputs.confirm == 'SEND'
+        working-directory: services/api
+        env:
+          # Only this step can see the key.
+          HERE_API_KEY: ${{ secrets.HERE_API_KEY }}
+          DEPARTURE_DATE: ${{ inputs.departure_date }}
+        run: npx --no-install tsx test/live/tunnelBans/cli.ts --live --departure-date "$DEPARTURE_DATE"
+
+      # Verdicts, tunnel names and notices only. HERE's full answers are never uploaded: this
+      # repository is public, so anyone signed in to GitHub can download its artifacts.
+      - name: Upload the report
+        if: always() && inputs.confirm == 'SEND'
+        uses: actions/upload-artifact@v4
+        with:
+          name: tunnel-ban-report
+          path: |
+            services/api/reports/tunnel-bans/report.md
+            services/api/reports/tunnel-bans/results.json
+          if-no-files-found: warn
+          retention-days: 90
