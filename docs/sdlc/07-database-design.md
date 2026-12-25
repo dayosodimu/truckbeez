@@ -25,6 +25,10 @@ PostgreSQL 16 with PostGIS is the system of record; Redis holds only data that c
 | subscriptions | id, fleet_id, stripe_subscription_id, plan, status, current_period_end |  |
 | audit_log | id, actor_id, action, entity, entity_id, ip, created_at | Admin + PII access |
 
+### Still needed for accounts (BR-3)
+
+The account service works against `AccountStore` (`services/api/src/modules/accounts/store.ts`). A PostgreSQL version needs `auth_identities` to be unique on (channel, address), `users.joined_into`, and tables for `auth_challenges`, `auth_tickets`, `sessions` (in place of `refresh_tokens`) and `account_recoveries`. Joins and approvals must each run in one serializable transaction. No migration exists yet.
+
 ## Relationships
 
 - A user has many trucks, trips and duty sessions; a user belongs to at most one active fleet.

@@ -176,7 +176,20 @@ export type ApiErrorCode =
   /** Too many route requests from this client; back off per the Retry-After header (BR-75). */
   | "RATE_LIMITED"
   /** Origin and destination are further apart than the API will route in one request (BR-75). */
-  | "ROUTE_TOO_LONG";
+  | "ROUTE_TOO_LONG"
+  /** Driver accounts (BR-3, see accounts.ts). */
+  | "UNAUTHORIZED"
+  | "CODE_WRONG"
+  | "CODE_EXPIRED"
+  | "CODE_NOT_SENT"
+  | "ALREADY_LINKED"
+  | "TRUCK_CHOICE_REQUIRED"
+  | "JOIN_STALE"
+  | "RECOVERY_NOT_READY"
+  | "RECOVERY_CLOSED"
+  | "RECOVERY_NO_ACCOUNT"
+  | "RECOVERY_SIGN_IN_CHECK"
+  | "CONTACT_IN_USE";
 
 export interface ApiError {
   error: {

@@ -15,6 +15,8 @@ export interface Secrets {
   hereApiKey?: Secret;
   stripeSecretKey?: Secret;
   stripeWebhookSecret?: Secret;
+  /** Opens the support-only account recovery endpoints (BR-3). Unset: they don't exist. */
+  supportApiKey?: Secret;
 }
 
 /** BR-75: limits on POST /api/route, which spends HERE budget on every call. */
@@ -61,6 +63,7 @@ export const SECRET_NAMES = {
   hereApiKey: "HERE_API_KEY",
   stripeSecretKey: "STRIPE_SECRET_KEY",
   stripeWebhookSecret: "STRIPE_WEBHOOK_SECRET",
+  supportApiKey: "SUPPORT_API_KEY",
 } as const satisfies Record<keyof Secrets, string>;
 
 export function loadConfig(

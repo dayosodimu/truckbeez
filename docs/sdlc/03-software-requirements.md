@@ -13,7 +13,7 @@ The SRS turns each business requirement into testable functional (FR) and non-fu
 
 | ID | Requirement | Traces to | Priority |
 | --- | --- | --- | --- |
-| FR-M-01 | Sign up / log in with email + OTP, Apple and Google sign-in | BR-04 | Must |
+| FR-M-01 | Sign up / log in with phone + code, email + code, Apple and Google sign-in; every way in opens the same account (owner decision, Dec 25, 2026) | BR-04 | Must |
 | FR-M-02 | Create a truck profile: height, weight, length, width, axles, trailer type | BR-01 | Must |
 | FR-M-03 | Set hazmat class(es) 1–9 and tunnel category per trip | BR-02 | Must |
 | FR-M-04 | Search a destination by address, POI or coordinates | BR-01 | Must |
