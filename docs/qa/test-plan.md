@@ -62,7 +62,7 @@ Testing effort follows risk. P0 failures are Critical bugs and block release (se
 
 ### Selectors
 
-E2E tests use only stable `testID`s, never XPath, screen coordinates or visible text (text is localised). In React Native a `testID` becomes the iOS accessibility identifier (Appium `accessibility id`) and the Android `resource-id`. The page objects hide that difference behind one `byTestId()` helper. Screen-reader labels (`accessibilityLabel`) are tested separately as an accessibility requirement and are not used to find elements. The `testID`s the app must expose are listed in [Appendix A](#appendix-a-testids-the-app-must-expose).
+E2E tests use only stable `testID`s, never XPath, screen coordinates or visible text (text is localised). In React Native a `testID` becomes the iOS accessibility identifier (Appium `accessibility id`) and the Android `resource-id`. The page objects hide that difference behind one `byTestId()` helper. Screen-reader labels (`accessibilityLabel`) are tested separately as an accessibility requirement and are not used to find elements. The `testID`s are listed in [`apps/mobile/TESTIDS.md`](../../apps/mobile/TESTIDS.md) (see [Appendix A](#appendix-a-testids-the-app-must-expose)).
 
 ## 4. Suites and tags
 
@@ -379,70 +379,18 @@ Failures are filed as Jira bugs with the template in [`bug-triage.md`](bug-triag
 
 ## Appendix A: `testID`s the app must expose
 
-Kebab-case, stable, never translated. Dynamic parts use the report type, driver ID or trip ID. The same list lives in code at [`e2e/mobile/src/testIds.ts`](../../e2e/mobile/src/testIds.ts); keep them in sync. `Button` and `HexButton` need a `testID` prop passed through to their `Pressable`.
+**Superseded (BR-86, Dec 2026).** This appendix listed kebab-case IDs (`map-screen`, `report-button`, …) for the PR #2 / PR #3 starter app. ADR-0003 step E1 replaced that app, and the built app uses dot.case IDs from the BR-29 / BR-31 UX specs (`app.mapLayer`, `map.view`, `route.panel`, `truckProfile.save`, …).
 
-**Map screen (`MapScreen.tsx`)**
-
-| testID | Element |
-|---|---|
-| `map-screen` | Root `View` |
-| `map-view` | `MapView` |
-| `profile-chip` | Truck profile chip (height · weight · hazmat) |
-| `duty-toggle` | On/off duty chip (fleet drivers) |
-| `fleet-chip` | "Fleet" chip (not in a fleet) |
-| `map-error-banner` | Error text (location off, route failed) |
-| `trip-card` | Bottom trip card |
-| `trip-hint` | "Press and hold the map to set a destination" |
-| `trip-eta` | ETA text |
-| `trip-distance` | Distance text (includes "(demo route)") |
-| `destination-marker` | Destination `Marker` |
-| `report-pin-<reportId>` | Each report `Marker` |
-| `report-button` | Hex "Report" button |
-
-**Report sheet (`ReportSheet.tsx`)**
-
-| testID | Element |
-|---|---|
-| `report-sheet` | Sheet container |
-| `report-sheet-backdrop` | Backdrop (closes) |
-| `report-option-<type>` | One per type: `accident`, `low_clearance`, `closure`, `hazard`, `police`, `weigh_open`, `weigh_closed`, `parking_full` |
-| `report-sheet-cancel` | Cancel |
-
-**Truck profile (`ProfileScreen.tsx`)**
-
-| testID | Element |
-|---|---|
-| `profile-screen` | `ScrollView` |
-| `profile-input-heightCm`, `profile-input-widthCm`, `profile-input-lengthCm`, `profile-input-grossWeightKg`, `profile-input-axleCount` | Inputs |
-| `hazmat-switch-<class>` | `flammable`, `explosive`, `gas`, `corrosive`, `poison`, `radioactive` |
-| `profile-save` | Save truck |
-
-**Fleet screens**
-
-| testID | Screen / element |
-|---|---|
-| `fleet-screen`, `fleet-manage-button`, `fleet-join-button`, `fleet-duty-button`, `fleet-leave-button`, `fleet-duty-status` | `FleetScreen` |
-| `join-fleet-screen`, `join-code-input`, `join-name-input`, `join-continue`, `join-consent`, `join-consent-agree`, `join-consent-decline` | `JoinFleetScreen` |
-| `fleet-plans-screen`, `plan-option-<planId>`, `plans-company-input`, `plans-name-input`, `plans-seats-input`, `plans-subscribe`, `plans-start-trial` | `FleetPlansScreen` |
-| `fleet-dashboard`, `fleet-tile-on-duty`, `fleet-tile-driving`, `fleet-tile-km-week`, `driver-row-<driverId>`, `fleet-invite`, `fleet-export-csv` | `FleetDashboard` |
-| `driver-detail-screen`, `range-<days>`, `trip-row-<tripId>`, `stat-distance`, `stat-driving`, `stat-idle`, `stat-off-route` | `DriverDetailScreen` |
-
-**Navigation and safety (screens not built yet: add when BR-5 / UC-04 / UC-05 / UC-07 land)**
-
-| testID | Element |
-|---|---|
-| `nav-screen`, `nav-turn-banner`, `nav-turn-distance`, `nav-eta-card`, `nav-mute-toggle`, `nav-end` | Navigation view |
-| `nav-rerouting-banner`, `gps-searching-banner`, `offline-banner` | State banners |
-| `no-safe-route-card`, `route-data-warning` | UC-04 and uncertain-restriction warning |
-| `report-ahead-card`, `report-ahead-still-there`, `report-ahead-gone` | UC-07 (replaces the native `Alert` used today) |
-| `driving-lock-overlay` | Shown when inputs are locked because the truck is moving |
-| `report-pending-<localId>` | Report queued offline |
+- **The contract is [`apps/mobile/TESTIDS.md`](../../apps/mobile/TESTIDS.md)**, the ADR-0003 C7 inventory, updated in the same PR as any `testID` change.
+- The E2E suite's copy is [`e2e/mobile/src/testIds.ts`](../../e2e/mobile/src/testIds.ts). A unit test (`test/unit/gpx.test.ts`, "TID registry") fails the PR check if the suite selects an ID the app doesn't have.
+- On Android the suite matches the `resource-id` with or without a `<package>:id/` prefix.
+- Screens not built yet (road reports BR-6, turn-by-turn navigation BR-5, Fleet step D) get their IDs in `TESTIDS.md` and `testIds.ts` when they land. Until then, no spec selects them.
 
 ## Appendix B: gaps found while writing this plan
 
 Observed in the BR-38 starter app (branch `feat/BR-38-starter-app-and-fleet`). Each becomes a Jira item once that code is on `main`.
 
-1. **No `testID`s anywhere** in the app: mobile E2E cannot gate until Appendix A is done.
+1. ~~**No `testID`s anywhere** in the app~~: resolved by ADR-0003 step E1 (`apps/mobile/TESTIDS.md`); the suite was moved to those IDs in BR-86.
 2. **No driving lock yet**: the profile, join-fleet and plans screens accept typing at any speed (non-negotiable #1). Covered by TB-LCK-01.
 3. **Report confirm and duty change use native `Alert` dialogs**: small text, two-button choice while driving. TB-LCK-05.
 4. **Background navigation not possible yet**: iOS requests only "while using"; Android has no background-location or foreground-service permission. TB-BG-* blocked on BR-5.

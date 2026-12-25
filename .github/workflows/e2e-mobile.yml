@@ -3,15 +3,18 @@
 #   pull_request (e2e/mobile/**):  typecheck + unit tests of the E2E helpers   -> blocking
 #   nightly + workflow_dispatch:   build the Android app, boot an emulator, run @smoke
 #
-# The emulator job is NON-BLOCKING for now (continue-on-error) because the app does not
-# expose testIDs yet (test plan Appendix A). Set the repository variable
-# E2E_MOBILE_BLOCKING=true once the smoke run is stable to make failures fail the run.
+# The emulator job is NON-BLOCKING until the repository variable E2E_MOBILE_BLOCKING=true is
+# set. The suite selects the app's dot.case testIDs (apps/mobile/TESTIDS.md); a unit test fails
+# the PR check if they drift apart (BR-86).
+#
+# Maps: a build without the GOOGLE_MAPS_ANDROID_API_KEY secret shows a "map unavailable"
+# placeholder (map.unavailable) instead of crashing; set the secret to test the real map.
 
 name: e2e-mobile
 
 on:
   pull_request:
-    paths: ["e2e/mobile/**", ".github/workflows/e2e-mobile.yml"]
+    paths: ["e2e/mobile/**", "apps/mobile/TESTIDS.md", "apps/mobile/src/**", ".github/workflows/e2e-mobile.yml"]
   schedule:
     - cron: "17 6 * * *" # nightly, ~01:17 New York
   workflow_dispatch:
@@ -60,7 +63,7 @@ jobs:
     if: github.event_name != 'pull_request'
     runs-on: ubuntu-24.04
     timeout-minutes: 75
-    # Non-blocking until the app has testIDs (see header).
+    # Non-blocking until E2E_MOBILE_BLOCKING=true (see header).
     continue-on-error: ${{ vars.E2E_MOBILE_BLOCKING != 'true' }}
     env:
       APP_REF: ${{ inputs.app_ref }}
@@ -68,6 +71,8 @@ jobs:
       API_LEVEL: ${{ inputs.api_level || '34' }}
       # The build under test talks to staging. Only the URL; the app never holds API keys (docs/secrets.md).
       EXPO_PUBLIC_API_URL: ${{ vars.STAGING_API_URL }}
+      # Optional. A Maps SDK key restricted to com.beesroute.truckbeez; without it the map is a placeholder.
+      GOOGLE_MAPS_ANDROID_API_KEY: ${{ secrets.GOOGLE_MAPS_ANDROID_API_KEY }}
     steps:
       - uses: actions/checkout@v4
 
@@ -108,6 +113,9 @@ jobs:
           if [ -z "$EXPO_PUBLIC_API_URL" ]; then
             echo "::warning::Repository variable STAGING_API_URL is not set; the app will use its default API URL."
           fi
+          if [ -z "$GOOGLE_MAPS_ANDROID_API_KEY" ]; then
+            echo "::notice::Secret GOOGLE_MAPS_ANDROID_API_KEY is not set; the build shows the map placeholder (map.unavailable)."
+          fi
           npm install --no-audit --no-fund
           npx expo prebuild --platform android --no-install
           cd android
@@ -141,7 +149,11 @@ jobs:
           ram-size: 4096M
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
-          script: cd e2e/mobile && npx wdio run ./wdio.android.conf.ts --mochaOpts.grep "$GREP"
+          script: ./e2e/mobile/scripts/run-android-ci.sh "$GREP"
+
+      - name: Why it failed (crash log, JS errors, testIDs on screen)
+        if: failure() && steps.app.outputs.present == 'true'
+        run: ./e2e/mobile/scripts/summarize-failure.sh
 
       - name: Upload reports (Allure, JUnit, Appium log)
         if: always() && steps.app.outputs.present == 'true'

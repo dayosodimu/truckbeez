@@ -1,4 +1,5 @@
 import { collectEvidence, startEvidence } from "./src/support/evidence.js";
+import { dismissSystemAnr } from "./src/support/systemDialogs.js";
 
 /**
  * Shared WebdriverIO config. Platform configs (wdio.android.conf.ts, wdio.ios.conf.ts)
@@ -34,6 +35,8 @@ export const shared: Omit<WebdriverIO.Config, "capabilities"> = {
   ],
   beforeTest: async () => {
     await startEvidence();
+    // A launcher or System UI ANR from a slow emulator can cover the app (BR-86).
+    await dismissSystemAnr();
   },
   afterTest: async (_test: unknown, _context: unknown, { passed }: { passed: boolean }) => {
     await collectEvidence(!passed);
