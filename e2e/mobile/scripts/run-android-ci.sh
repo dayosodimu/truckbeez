@@ -6,6 +6,18 @@ set -u
 cd "$(dirname "$0")/.."
 mkdir -p reports/logs
 
+# Let boot finish, then switch the Pixel launcher off. On the API 34 CI image it hangs right
+# after boot ("Pixel Launcher isn't responding") and its dialog covers the app. Appium starts
+# TruckBeez directly, so nothing in the suite needs a launcher (BR-86).
+adb wait-for-device
+until [ "$(adb shell getprop sys.boot_completed | tr -d '\r')" = "1" ]; do sleep 2; done
+for pkg in com.google.android.apps.nexuslauncher com.android.launcher3; do
+  if adb shell pm list packages | tr -d '\r' | grep -qx "package:$pkg"; then
+    adb shell pm disable-user --user 0 "$pkg" >/dev/null 2>&1 && echo "Disabled launcher $pkg for the E2E run"
+  fi
+done
+sleep 5
+
 npx wdio run ./wdio.android.conf.ts --mochaOpts.grep "${1:-@smoke}"
 status=$?
 
