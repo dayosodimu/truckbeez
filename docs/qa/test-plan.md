@@ -383,7 +383,7 @@ Failures are filed as Jira bugs with the template in [`bug-triage.md`](bug-triag
 
 - **The contract is [`apps/mobile/TESTIDS.md`](../../apps/mobile/TESTIDS.md)**, the ADR-0003 C7 inventory, updated in the same PR as any `testID` change.
 - The E2E suite's copy is [`e2e/mobile/src/testIds.ts`](../../e2e/mobile/src/testIds.ts). A unit test (`test/unit/gpx.test.ts`, "TID registry") fails the PR check if the suite selects an ID the app doesn't have.
-- On Android the suite matches the `resource-id` with or without a `<package>:id/` prefix.
+- On Android the suite matches the exact `resource-id`; React Native sets the bare testID (no `<package>:id/` prefix).
 - Screens not built yet (road reports BR-6, turn-by-turn navigation BR-5, Fleet step D) get their IDs in `TESTIDS.md` and `testIds.ts` when they land. Until then, no spec selects them.
 
 ## Appendix B: gaps found while writing this plan

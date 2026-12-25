@@ -104,22 +104,13 @@ describe("device command builders", () => {
 });
 
 describe("testIdSelector", () => {
-  it("uses accessibility id on iOS and a resource-id match on Android", () => {
+  it("uses accessibility id on iOS and the exact resource-id on Android", () => {
     assert.equal(testIdSelector("route.panel", "ios"), "~route.panel");
+    assert.equal(testIdSelector("route.panel", "android"), 'android=new UiSelector().resourceId("route.panel")');
     assert.equal(
-      testIdSelector("route.panel", "android"),
-      'android=new UiSelector().resourceIdMatches("^(.+:id/)?route\\\\.panel$")',
+      testIdSelector("truckProfile.height.preset.13-6", "android"),
+      'android=new UiSelector().resourceId("truckProfile.height.preset.13-6")',
     );
-  });
-
-  it("escapes regex characters so a preset id matches only itself", () => {
-    const sel = testIdSelector("truckProfile.height.preset.13-6", "android");
-    const pattern = sel.match(/resourceIdMatches\("(.*)"\)/)![1].replace(/\\\\/g, "\\");
-    const re = new RegExp(pattern);
-    assert.ok(re.test("truckProfile.height.preset.13-6"));
-    assert.ok(re.test("com.beesroute.truckbeez:id/truckProfile.height.preset.13-6"));
-    assert.ok(!re.test("truckProfileXheightXpresetX13-6"));
-    assert.ok(!re.test("truckProfile.height.preset.13-60"));
   });
 
   it("accepts the app's dot.case ids and rejects anything else", () => {
