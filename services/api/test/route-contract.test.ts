@@ -248,10 +248,11 @@ describe("BR-64 error contract (UC-04 and failures)", () => {
     expect(res.body.error.details).toBeUndefined();
   });
 
-  // Known bug BR-71: a 200 from HERE whose JSON has the wrong shape is a 500, not a 502.
-  // When BR-71 is fixed this test fails: change `it.fails` to `it`.
-  it.fails("BR-71 a malformed HERE body (sections not a list) is a 502 provider error", async () => {
-    const res = await post(routeRequest(), appWithHere({ routes: [{ sections: {} }] }));
+  it.each([
+    ["null", null],
+    ["sections not a list", { routes: [{ sections: {} }] }],
+  ])("@routing-safety BR-71 a malformed HERE body (%s) is a 502 provider error", async (_name, hereBody) => {
+    const res = await post(routeRequest(), appWithHere(hereBody));
     expect(res.status).toBe(502);
     expectErrorEnvelope(res.body, "ROUTING_PROVIDER_ERROR");
   });
