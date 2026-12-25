@@ -56,7 +56,7 @@ Mounted under `/api`, next to `/api/route`. Contracts: `packages/shared/src/acco
 | POST | /auth/recovery/start, /auth/recovery/submit | Ask to replace a lost phone or email. Same answer whether or not an account matches | Public |
 | POST | /auth/recovery/cancel | Stop a request, from the notice sent to the account | Notice token |
 | GET | /support/recoveries | Review queue | `SUPPORT_API_KEY` |
-| POST | /support/recoveries/{reference}/approve, /reject | Decide. Approval needs the 72 h wait **[Assumption]** | `SUPPORT_API_KEY` |
+| POST | /support/recoveries/{reference}/approve, /reject | Decide. Approval needs the 72 h wait (owner decision, Dec 25, 2026) | `SUPPORT_API_KEY` |
 
 New error codes: `UNAUTHORIZED`, `CODE_WRONG`, `CODE_EXPIRED`, `CODE_NOT_SENT`, `ALREADY_LINKED`, `TRUCK_CHOICE_REQUIRED`, `JOIN_STALE`, `RECOVERY_NOT_READY`, `RECOVERY_CLOSED`, `RECOVERY_NO_ACCOUNT`, `RECOVERY_SIGN_IN_CHECK`, `CONTACT_IN_USE`.
 

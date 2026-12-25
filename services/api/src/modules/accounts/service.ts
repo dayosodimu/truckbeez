@@ -41,7 +41,7 @@ const HOUR = 3_600_000;
 export const MAX_CODE_ATTEMPTS = 5;
 export const MAX_CODES_PER_HOUR = 5;
 const SESSION_MS = 30 * 24 * HOUR;
-/** [Assumption] The wait before support may move an account. To be confirmed by the owner. */
+/** The wait before support may move an account: 3 days (owner decision, Dec 25, 2026). */
 export const RECOVERY_HOLD_HOURS = 72;
 /** Open requests per account, so nobody can flood a driver with notices. */
 const MAX_PENDING_RECOVERIES = 3;
