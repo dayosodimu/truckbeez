@@ -1,4 +1,5 @@
 import type { RouteInstruction, RouteRequest } from "@truckbeez/shared";
+import { z } from "zod";
 import { decodeFlexiblePolyline } from "./flexiblePolyline.js";
 import { effectiveTunnelCategory, toHereHazardousGoods } from "./hazmat.js";
 import {
@@ -16,30 +17,47 @@ import {
 export const HERE_ROUTES_URL = "https://router.hereapi.com/v8/routes";
 const DEFAULT_TIMEOUT_MS = 10_000;
 
-export interface HereNotice {
-  title?: string;
-  code?: string;
-  severity?: string;
-}
+/**
+ * The parts of a HERE response this module reads, checked before anything uses them (BR-71).
+ * Fields we don't read are ignored, so HERE can add new ones without breaking routing.
+ */
+const hereNoticeSchema = z.object({
+  title: z.string().optional(),
+  code: z.string().optional(),
+  severity: z.string().optional(),
+});
 
-interface HereAction {
-  action?: string;
-  instruction?: string;
-  duration?: number;
-  length?: number;
-}
+const hereActionSchema = z.object({
+  action: z.string().optional(),
+  instruction: z.string().optional(),
+  duration: z.number().optional(),
+  length: z.number().optional(),
+});
 
-export interface HereSection {
-  polyline?: string;
-  summary?: { duration?: number; length?: number };
-  actions?: HereAction[];
-  notices?: HereNotice[];
-}
+const hereSectionSchema = z.object({
+  polyline: z.string().optional(),
+  summary: z.object({ duration: z.number().optional(), length: z.number().optional() }).optional(),
+  actions: z.array(hereActionSchema).optional(),
+  notices: z.array(hereNoticeSchema).optional(),
+});
 
-export interface HereRoutesResponse {
-  routes?: { sections?: HereSection[] }[];
-  notices?: HereNotice[];
-}
+const hereRoutesResponseSchema = z.object({
+  routes: z.array(z.object({ sections: z.array(hereSectionSchema).optional() })).optional(),
+  notices: z.array(hereNoticeSchema).optional(),
+});
+
+export type HereNotice = z.infer<typeof hereNoticeSchema>;
+export type HereSection = z.infer<typeof hereSectionSchema>;
+export type HereRoutesResponse = z.infer<typeof hereRoutesResponseSchema>;
+
+/**
+ * Where the response went wrong, for the log. Built from the path and type names only, never
+ * from zod's message, which can quote the value: HERE's body must not reach a log line.
+ */
+const describeIssue = (issue: z.ZodIssue): string => {
+  const problem = issue.code === "invalid_type" ? `expected ${issue.expected}, received ${issue.received}` : issue.code;
+  return `${issue.path.join(".") || "body"}: ${problem}`;
+};
 
 /**
  * Rounds up to a whole unit. The value is first snapped to 6 decimals so floating-point
@@ -98,7 +116,12 @@ export const isCriticalNotice = (notice: HereNotice): boolean => notice.severity
  * `no_safe_route` with no geometry (UC-04). A response that cannot be read throws
  * RoutingProviderError (502), never a partial route.
  */
-export function parseHereResponse(body: HereRoutesResponse): RouteResult {
+export function parseHereResponse(rawBody: unknown): RouteResult {
+  const parsed = hereRoutesResponseSchema.safeParse(rawBody);
+  if (!parsed.success) {
+    throw new RoutingProviderError(`HERE response could not be read: ${describeIssue(parsed.error.issues[0])}`);
+  }
+  const body = parsed.data;
   const route = body.routes?.[0];
   const sections = route?.sections ?? [];
 
@@ -174,9 +197,9 @@ export function createHereProvider({
         throw new RoutingProviderError(`HERE responded with HTTP ${response.status}`, response.status);
       }
 
-      let body: HereRoutesResponse;
+      let body: unknown;
       try {
-        body = (await response.json()) as HereRoutesResponse;
+        body = await response.json();
       } catch {
         throw new RoutingProviderError("HERE returned a response that is not JSON");
       }

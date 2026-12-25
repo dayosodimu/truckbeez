@@ -8,8 +8,8 @@
  * request (@truckbeez/shared route contract), so its validation is tested through this endpoint.
  *
  * Traceability: UC-03 (plan a truck-safe route), UC-04 (no truck-safe route), ADR-0003.
- * Known bugs are pinned with `it.fails` so they turn red the moment they are fixed and the
- * test must be flipped: BR-71, BR-72.
+ * Pin a known bug with `it.fails`, so it turns red the moment the bug is fixed and the test
+ * must be flipped. None are pinned now.
  */
 import request from "supertest";
 import { describe, expect, it, vi } from "vitest";
@@ -162,6 +162,7 @@ describe("BR-64 request transport", () => {
   it("rejects a body over the 100 kb limit with 413", async () => {
     const res = await post({ ...routeRequest(), padding: "x".repeat(110 * 1024) });
     expect(res.status).toBe(413);
+    expectErrorEnvelope(res.body, "INVALID_REQUEST");
   });
 
   it("does not route a form-encoded body", async () => {
@@ -223,14 +224,36 @@ describe("BR-64 success contract (UC-03)", () => {
 });
 
 describe("BR-64 error contract (UC-04 and failures)", () => {
-  it("400 names the failing top-level field under details without echoing the value", async () => {
+  it("BR-77 400 names the failing field by its full path without echoing the value", async () => {
     const res = await post(routeRequest({ ...DRY_VAN, heightM: 987.654 }));
     expect(res.status).toBe(400);
     expectErrorEnvelope(res.body, "INVALID_REQUEST");
-    // zod flatten() keeps top-level keys only, so a bad heightM is reported under "truck".
-    // Nested paths (truck.heightM) would let the profile editor highlight the field: see PR notes.
-    expect(Object.keys(res.body.error.details.fieldErrors)).toEqual(["truck"]);
+    expect(res.body.error.details).toEqual({ formErrors: [], fieldErrors: { "truck.heightM": [expect.any(String)] } });
     expect(JSON.stringify(res.body)).not.toContain("987.654");
+  });
+
+  it("BR-77 400 names every failing field, including list items and coordinates", async () => {
+    const body = { ...routeRequest({ ...DRY_VAN, axleCount: 1, hazmatClasses: [3, 10 as never] }), origin: { lat: 91, lng: 0 } };
+    const res = await post(body);
+    expect(res.status).toBe(400);
+    expect(Object.keys(res.body.error.details.fieldErrors).sort()).toEqual([
+      "origin.lat",
+      "truck.axleCount",
+      "truck.hazmatClasses.1",
+    ]);
+  });
+
+  it("BR-77 400 lists the allowed values for a bad tunnel category without echoing the one sent", async () => {
+    const res = await post({ ...routeRequest(), truck: { ...DRY_VAN, tunnelCategory: "not-a-category" } });
+    expect(res.status).toBe(400);
+    expect(res.body.error.details.fieldErrors).toEqual({ "truck.tunnelCategory": ["Must be one of: B, C, D, E"] });
+    expect(JSON.stringify(res.body)).not.toContain("not-a-category");
+  });
+
+  it("BR-77 400 reports a body that isn't an object under formErrors", async () => {
+    const res = await post([]);
+    expect(res.status).toBe(400);
+    expect(res.body.error.details).toEqual({ formErrors: [expect.any(String)], fieldErrors: {} });
   });
 
   it("422 NO_SAFE_ROUTE uses the envelope, with reasons and safetyAssumptions in details", async () => {
@@ -248,27 +271,27 @@ describe("BR-64 error contract (UC-04 and failures)", () => {
     expect(res.body.error.details).toBeUndefined();
   });
 
-  // Known bug BR-71: a 200 from HERE whose JSON has the wrong shape is a 500, not a 502.
-  // When BR-71 is fixed this test fails: change `it.fails` to `it`.
-  it.fails("BR-71 a malformed HERE body (sections not a list) is a 502 provider error", async () => {
-    const res = await post(routeRequest(), appWithHere({ routes: [{ sections: {} }] }));
+  it.each([
+    ["null", null],
+    ["sections not a list", { routes: [{ sections: {} }] }],
+  ])("@routing-safety BR-71 a malformed HERE body (%s) is a 502 provider error", async (_name, hereBody) => {
+    const res = await post(routeRequest(), appWithHere(hereBody));
     expect(res.status).toBe(502);
     expectErrorEnvelope(res.body, "ROUTING_PROVIDER_ERROR");
   });
 
-  // Known bug BR-72: the app-level 404 and the generic error handler use { error: "text" },
-  // not the { error: { code, message } } envelope. When fixed, change `it.fails` to `it`.
-  it.fails("BR-72 unknown paths answer with the error envelope (NOT_FOUND)", async () => {
+  it("BR-72 unknown paths answer with the error envelope (NOT_FOUND)", async () => {
     const res = await request(appWithHere().app).get("/api/nope");
     expect(res.status).toBe(404);
     expectErrorEnvelope(res.body, "NOT_FOUND");
   });
 
-  it.fails("BR-72 a malformed JSON body answers with the error envelope", async () => {
+  it("BR-72 a malformed JSON body answers with the error envelope", async () => {
     const res = await request(appWithHere().app)
       .post("/api/route")
       .set("Content-Type", "application/json")
       .send("{");
+    expect(res.status).toBe(400);
     expectErrorEnvelope(res.body, "INVALID_REQUEST");
   });
 });

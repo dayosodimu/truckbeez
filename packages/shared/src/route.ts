@@ -186,6 +186,14 @@ export interface ApiError {
   };
 }
 
+/** `details` of an INVALID_REQUEST from `POST /api/route`. Never contains the rejected values. */
+export interface InvalidRequestDetails {
+  /** Problems with the request body as a whole, e.g. it isn't an object. */
+  formErrors: string[];
+  /** Messages by the field's full dotted path, e.g. `truck.heightM` or `truck.hazmatClasses.0`. */
+  fieldErrors: Record<string, string[]>;
+}
+
 /** Driver-facing messages, worded as in UC-03 and UC-04. */
 export const MESSAGES = {
   invalidRequest: "Couldn't plan a route. Check your truck details.",

@@ -2,7 +2,7 @@ import express, { type ErrorRequestHandler, type Express } from "express";
 import type { Config } from "./config.js";
 import { createRateLimiter } from "./rateLimit.js";
 import { createRoutingProvider, type RoutingProvider } from "./routing/index.js";
-import { createRouteRouter, type RouteLogger } from "./routing/router.js";
+import { createRouteRouter, sendError, type RouteLogger } from "./routing/router.js";
 import { redact } from "./secrets.js";
 
 export interface AppDeps {
@@ -41,7 +41,7 @@ export function createApp(config: Config, deps: AppDeps = {}): Express {
   );
 
   app.use((_req, res) => {
-    res.status(404).json({ error: "Not found" });
+    sendError(res, 404, "NOT_FOUND", "Not found.");
   });
 
   app.use(safeErrorHandler(config));
@@ -68,6 +68,8 @@ export function safeErrorHandler(
       const detail = err instanceof Error ? `${err.name}: ${err.message}\n${err.stack ?? ""}` : String(err);
       log(JSON.stringify({ msg: "request failed", status, error: redact(detail, secrets) }));
     }
-    res.status(status).json({ error: status === 500 ? "Something went wrong." : "Bad request." });
+    // Same envelope as every other failure, so clients handle all errors one way (BR-72).
+    if (status === 500) sendError(res, status, "INTERNAL_ERROR", "Something went wrong.");
+    else sendError(res, status, "INVALID_REQUEST", "Bad request.");
   };
 }

@@ -130,6 +130,29 @@ describe("parseHereResponse", () => {
     corrupt.routes![0]!.sections![0]!.polyline = "BF!!";
     expect(() => parseHereResponse(corrupt)).toThrow(RoutingProviderError);
   });
+
+  it.each([
+    ["null", null, "body: expected object, received null"],
+    ["a list", [], "body: expected object, received array"],
+    ["routes not a list", { routes: {} }, "routes: expected array, received object"],
+    ["a null route", { routes: [null] }, "routes.0: expected object, received null"],
+    ["sections not a list", { routes: [{ sections: {} }] }, "routes.0.sections: expected array, received object"],
+    ["notices not a list", { ...compliantRoute(), notices: "none" }, "notices: expected array, received string"],
+  ])("@routing-safety BR-71 a malformed body (%s) is a provider error that says where", (_name, body, detail) => {
+    expect(() => parseHereResponse(body)).toThrow(RoutingProviderError);
+    expect(() => parseHereResponse(body)).toThrow(`HERE response could not be read: ${detail}`);
+  });
+
+  it("BR-71 never puts HERE's own text in the error message", () => {
+    const text = fakeHereKey().value;
+    const body = { routes: [{ sections: [{ polyline: EXAMPLE_POLYLINE, summary: { length: text } }] }] };
+    expect(() => parseHereResponse(body)).toThrow("routes.0.sections.0.summary.length: expected number, received string");
+    try {
+      parseHereResponse(body);
+    } catch (error) {
+      expect((error as Error).message).not.toContain(text);
+    }
+  });
 });
 
 /**
