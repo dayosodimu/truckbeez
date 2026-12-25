@@ -1,6 +1,6 @@
 # testID inventory: driver app, ADR-0003 step E1
 
-The `testID`s in the BR-29 and BR-31 UX specs (PR #17, `docs/design/`) are the Appium contract (QA plan, PR #21). Appium reads them as `accessibilityId` on iOS and as `resource-id`/content-desc on Android. This file is the gate C7 inventory: spec vs. implemented, plus the renames from PR #2's starter app. **Update it in the same PR as any `testID` change.**
+The `testID`s in the BR-29 and BR-31 UX specs (PR #17, `docs/design/`) are the Appium contract (QA plan, PR #21). Appium reads them as `accessibilityId` on iOS and as `resource-id` on Android. The E2E suite's copy is `e2e/mobile/src/testIds.ts`; a unit test there fails if it selects an ID missing from this file or the app source. This file is the gate C7 inventory: spec vs. implemented, plus the renames from PR #2's starter app. **Update it in the same PR as any `testID` change.**
 
 Legend: ✅ implemented in E1 · ⏳ not yet, with the reason and the item that unblocks it.
 
@@ -61,6 +61,7 @@ Legend: ✅ implemented in E1 · ⏳ not yet, with the reason and the item that 
 | `routeError.assumption.{i}` | Safety assumption shown on the 422 sheet (ADR-0003 S3: it may be why there is no route) |
 | `route.panel` | Bottom panel; scrolls so the sheet stays reachable at large font sizes |
 | `map.view`, `map.destination` | Map and destination marker |
+| `map.unavailable` | Placeholder instead of the map in an Android build with no Google Maps key (dev/CI only; store builds fail without it), BR-86 |
 | `route.origin`, `route.destination`, `route.submit` | Trip entry ("lat, lng" until destination search lands) |
 | `route.loading`, `route.summary`, `route.safetyAssumption.{i}`, `route.invalid` | Route states |
 | `route.needsProfile`, `route.setTruck` | No truck details yet (BR-29 §9: no route request without them) |

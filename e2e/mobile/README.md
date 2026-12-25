@@ -7,7 +7,7 @@ e2e/mobile/
   wdio.shared.conf.ts      reporters (spec, JUnit, Allure), Appium service, failure evidence
   wdio.android.conf.ts     UiAutomator2 capabilities  (ANDROID_APP=<path to .apk>)
   wdio.ios.conf.ts         XCUITest capabilities      (IOS_APP=<path to .app or .ipa>)
-  src/testIds.ts           testID contract with apps/mobile (test plan Appendix A)
+  src/testIds.ts           testIDs the suite selects; must match apps/mobile/TESTIDS.md (checked by a unit test)
   src/support/selectors.ts byTestId(): accessibility id on iOS, resource-id on Android
   src/support/gpx.ts       GPX parsing + constant-speed resampling (pure, unit-tested)
   src/support/geo.ts       send fixes to the device; GPX playback; adb/simctl helpers
@@ -51,5 +51,7 @@ Reports land in `reports/` (`npm run report` builds the Allure HTML).
 
 `.github/workflows/e2e-mobile.yml`: helper typecheck + unit tests on PRs that touch `e2e/mobile`;
 Android emulator `@smoke` nightly and on demand (`app_ref` input picks the app branch). The emulator
-job is non-blocking until the app exposes the testIDs; set the repo variable `E2E_MOBILE_BLOCKING=true`
-to make it gate.
+job is non-blocking until the repo variable `E2E_MOBILE_BLOCKING=true` is set. On failure, the
+"Why it failed" step prints the app's crash log, React Native errors and the testIDs on screen into the
+job log and summary, so the artifact doesn't need downloading. Without the `GOOGLE_MAPS_ANDROID_API_KEY`
+secret the build shows the `map.unavailable` placeholder instead of the map.

@@ -1,57 +1,74 @@
 import { TID } from "../testIds.js";
 import { byTestId } from "../support/selectors.js";
 import { BaseScreen, WAIT } from "./BaseScreen.js";
-import { ReportSheet } from "./ReportSheet.js";
 
+/** The map layer and the route panel under it (apps/mobile/src/screens/MapScreen.tsx). */
 class MapScreenObject extends BaseScreen {
-  protected readonly rootId = TID.map.screen;
+  protected readonly rootId = TID.app.mapLayer;
 
   get mapView() {
     return byTestId(TID.map.view);
   }
-  get reportButton() {
-    return byTestId(TID.map.reportButton);
+  /** Placeholder the app shows when the build has no Google Maps key. */
+  get mapUnavailable() {
+    return byTestId(TID.map.unavailable);
+  }
+  get routeLine() {
+    return byTestId(TID.map.routeLine);
   }
   get profileChip() {
     return byTestId(TID.map.profileChip);
   }
-  get tripCard() {
-    return byTestId(TID.map.tripCard);
+  get panel() {
+    return byTestId(TID.route.panel);
   }
-  get tripEta() {
-    return byTestId(TID.map.tripEta);
+  get origin() {
+    return byTestId(TID.route.origin);
+  }
+  get destination() {
+    return byTestId(TID.route.destination);
+  }
+  get submit() {
+    return byTestId(TID.route.submit);
+  }
+  get needsProfile() {
+    return byTestId(TID.route.needsProfile);
+  }
+  get setTruck() {
+    return byTestId(TID.route.setTruck);
+  }
+  get summary() {
+    return byTestId(TID.route.summary);
+  }
+  get errorSheet() {
+    return byTestId(TID.routeError.sheet);
   }
   get errorBanner() {
-    return byTestId(TID.map.errorBanner);
+    return byTestId(TID.routeError.banner);
   }
 
-  /** Map screen and the map itself are on screen. */
+  /**
+   * The map layer is up and the map area has rendered: the real map, or the
+   * "map unavailable" placeholder in a build without a Maps key.
+   */
   async waitForMap(timeout: number = WAIT.launch) {
     await this.waitUntilShown(timeout);
-    await this.mapView.waitForDisplayed({ timeout: WAIT.ui, timeoutMsg: "MapView not displayed" });
+    await browser.waitUntil(async () => (await this.mapView.isDisplayed()) || (await this.mapUnavailable.isDisplayed()), {
+      timeout: WAIT.ui,
+      timeoutMsg: `Neither "${TID.map.view}" nor "${TID.map.unavailable}" displayed`,
+    });
     return this;
   }
 
-  /** Long-press the centre of the map to set a destination (UC-03). */
-  async setDestinationAtCentre() {
-    const { x, y } = await this.mapView.getLocation();
-    const { width, height } = await this.mapView.getSize();
-    await driver
-      .action("pointer", { parameters: { pointerType: "touch" } })
-      .move({ x: Math.round(x + width / 2), y: Math.round(y + height / 2) })
-      .down()
-      .pause(1200) // long-press gesture duration, not a wait for the app
-      .up()
-      .perform();
+  /** Type a trip as "lat, lng" (UC-03 until destination search lands) and ask for a route. */
+  async planRoute(origin: { lat: number; lng: number }, destination: { lat: number; lng: number }) {
+    await this.origin.setValue(`${origin.lat}, ${origin.lng}`);
+    await this.destination.setValue(`${destination.lat}, ${destination.lng}`);
+    await this.submit.click();
   }
 
   async waitForRoute(timeout: number = WAIT.route) {
-    await this.tripEta.waitForDisplayed({ timeout, timeoutMsg: "No route ETA shown" });
-  }
-
-  async openReportSheet() {
-    await this.reportButton.click();
-    return ReportSheet.waitUntilShown();
+    await this.summary.waitForDisplayed({ timeout, timeoutMsg: "No route summary shown" });
   }
 }
 

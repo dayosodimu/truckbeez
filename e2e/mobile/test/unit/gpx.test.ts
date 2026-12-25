@@ -2,7 +2,22 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { adbGeoFixArgs, simctlStartArgs } from "../../src/support/geo.js";
 import { distanceM, loadGpx, parseGpx, resample, trackLengthM } from "../../src/support/gpx.js";
-import { testIdSelector } from "../../src/support/selectors.js";
+import { TEST_ID, testIdSelector } from "../../src/support/selectors.js";
+import { TID } from "../../src/testIds.js";
+import { readdirSync, readFileSync, statSync } from "node:fs";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
+
+function sourceFiles(dir: string): string[] {
+  const out: string[] = [];
+  for (const name of readdirSync(dir)) {
+    if (name === "node_modules" || name === "android" || name === "ios" || name === "__tests__") continue;
+    const p = join(dir, name);
+    if (statSync(p).isDirectory()) out.push(...sourceFiles(p));
+    else if (/\.tsx?$/.test(name)) out.push(readFileSync(p, "utf8"));
+  }
+  return out;
+}
 
 const fixture = new URL("../../fixtures/gpx/nj-short-loop.gpx", import.meta.url);
 
@@ -88,12 +103,61 @@ describe("device command builders", () => {
 });
 
 describe("testIdSelector", () => {
-  it("uses accessibility id on iOS and resource-id on Android", () => {
-    assert.equal(testIdSelector("map-screen", "ios"), "~map-screen");
-    assert.equal(testIdSelector("map-screen", "android"), 'android=new UiSelector().resourceId("map-screen")');
+  it("uses accessibility id on iOS and a resource-id match on Android", () => {
+    assert.equal(testIdSelector("route.panel", "ios"), "~route.panel");
+    assert.equal(
+      testIdSelector("route.panel", "android"),
+      'android=new UiSelector().resourceIdMatches("^(.+:id/)?route\\\\.panel$")',
+    );
   });
 
-  it("rejects ids that aren't kebab-case", () => {
-    assert.throws(() => testIdSelector("Map Screen", "ios"), /kebab-case/);
+  it("escapes regex characters so a preset id matches only itself", () => {
+    const sel = testIdSelector("truckProfile.height.preset.13-6", "android");
+    const pattern = sel.match(/resourceIdMatches\("(.*)"\)/)![1].replace(/\\\\/g, "\\");
+    const re = new RegExp(pattern);
+    assert.ok(re.test("truckProfile.height.preset.13-6"));
+    assert.ok(re.test("com.beesroute.truckbeez:id/truckProfile.height.preset.13-6"));
+    assert.ok(!re.test("truckProfileXheightXpresetX13-6"));
+    assert.ok(!re.test("truckProfile.height.preset.13-60"));
+  });
+
+  it("accepts the app's dot.case ids and rejects anything else", () => {
+    for (const id of ["app.mapLayer", "truckProfile.hazmat.class.3", "routeError.action.retry"]) {
+      assert.doesNotThrow(() => testIdSelector(id, "ios"), id);
+    }
+    for (const id of ["Map Screen", "map-screen", "route..panel", "route.panel."]) {
+      assert.throws(() => testIdSelector(id, "ios"), /dot\.case/, id);
+    }
+  });
+});
+
+describe("TID registry", () => {
+  it("lists only valid ids", () => {
+    const ids: string[] = [];
+    const walk = (o: unknown) => {
+      for (const v of Object.values(o as Record<string, unknown>)) {
+        if (typeof v === "string") ids.push(v);
+        else if (typeof v === "function") ids.push((v as (x: never) => string)("1" as never));
+        else if (v && typeof v === "object") walk(v);
+      }
+    };
+    walk(TID);
+    assert.ok(ids.length > 40);
+    for (const id of ids) assert.match(id, TEST_ID, id);
+  });
+
+  it("every id the suite selects is in the app's testID inventory (apps/mobile/TESTIDS.md) or the app source", () => {
+    const root = new URL("../../../../apps/mobile/", import.meta.url);
+    const src = [readFileSync(new URL("TESTIDS.md", root), "utf8"), ...sourceFiles(fileURLToPath(root))].join("\n");
+    const fixed: string[] = [];
+    const walk = (o: unknown) => {
+      for (const v of Object.values(o as Record<string, unknown>)) {
+        if (typeof v === "string") fixed.push(v);
+        else if (v && typeof v === "object") walk(v);
+      }
+    };
+    walk(TID);
+    const missing = fixed.filter((id) => !src.includes(id));
+    assert.deepEqual(missing, [], "testIDs the app doesn't have: update apps/mobile in the same PR");
   });
 });

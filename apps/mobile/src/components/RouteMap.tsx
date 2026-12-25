@@ -1,5 +1,6 @@
+import Constants from 'expo-constants';
 import { useEffect, useRef } from 'react';
-import { StyleSheet } from 'react-native';
+import { Platform, StyleSheet, Text, View } from 'react-native';
 import MapView, { Marker, Polyline } from 'react-native-maps';
 import type { LatLng } from '@truckbeez/shared';
 import { usePalette } from '../theme';
@@ -12,8 +13,19 @@ interface Props {
 
 const toCoord = (p: LatLng) => ({ latitude: p.lat, longitude: p.lng });
 
+/**
+ * Android needs a Google Maps key at build time; without one the SDK crashes at launch.
+ * app.config.ts records whether the build has it (store builds can't be made without it).
+ */
+export function mapAvailable(
+  os: string = Platform.OS,
+  extra: Record<string, unknown> | undefined = Constants.expoConfig?.extra,
+): boolean {
+  return os !== 'android' || extra?.androidMapsConfigured === true;
+}
+
 /** Map with the route line (`map.routeLine`). The route line never exists without a route. */
-export function RouteMap({ routeLine, destination }: Props) {
+export function RouteMap({ routeLine, destination, available = mapAvailable() }: Props & { available?: boolean }) {
   const palette = usePalette();
   const map = useRef<MapView>(null);
 
@@ -26,6 +38,15 @@ export function RouteMap({ routeLine, destination }: Props) {
     }
   }, [routeLine]);
 
+  if (!available) {
+    // The route panel still works; only the map tiles are missing (dev and CI builds only).
+    return (
+      <View testID="map.unavailable" style={[StyleSheet.absoluteFill, styles.unavailable, { backgroundColor: palette.surface }]}>
+        <Text style={[styles.unavailableText, { color: palette.text }]}>Map unavailable in this build</Text>
+      </View>
+    );
+  }
+
   return (
     <MapView ref={map} testID="map.view" style={StyleSheet.absoluteFill} accessibilityLabel="Map">
       {routeLine && (
@@ -35,3 +56,8 @@ export function RouteMap({ routeLine, destination }: Props) {
     </MapView>
   );
 }
+
+const styles = StyleSheet.create({
+  unavailable: { alignItems: 'center', justifyContent: 'center' },
+  unavailableText: { fontSize: 18 },
+});
