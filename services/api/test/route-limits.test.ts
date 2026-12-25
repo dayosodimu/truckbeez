@@ -4,7 +4,7 @@
  *
  * Traceability: BR-75, threat model T14 (docs/security/threat-model-fleet.md),
  * docs/sdlc/06-api-specification.md (429 RATE_LIMITED with Retry-After).
- * Not covered here: 401 without a token, which waits for accounts (BR-3 / BR-45).
+ * 401 without a token and the per-user limit (BR-82) are in route-auth.test.ts.
  */
 import express from "express";
 import request from "supertest";
@@ -16,6 +16,7 @@ import { clientKey, createRateLimiter } from "../src/rateLimit.js";
 import { greatCircleKm } from "../src/routing/distance.js";
 import { createHereProvider } from "../src/routing/hereProvider.js";
 import { compliantRoute, DRY_VAN, fakeHereKey, jsonResponse, NEWARK, PHILADELPHIA, routeRequest } from "./helpers/here.js";
+import { authEnv } from "./helpers/auth.js";
 import { fakeSecret, fakeUrl } from "./helpers/fakeSecrets.js";
 
 const SEATTLE: LatLng = { lat: 47.6062, lng: -122.3321 };
@@ -196,6 +197,7 @@ describe("BR-75 route limit config", () => {
     DATABASE_URL: fakeUrl("postgres"),
     REDIS_URL: fakeUrl("rediss"),
     HERE_API_KEY: fakeSecret(),
+    ...authEnv(),
     ...extra,
   });
 
@@ -206,7 +208,13 @@ describe("BR-75 route limit config", () => {
       ROUTE_RATE_LIMIT_WINDOW_SECONDS: "120",
       ROUTE_MAX_DISTANCE_KM: "4000",
     });
-    expect(config.routeLimits).toEqual({ rateLimitMax: 30, rateLimitWindowSeconds: 120, maxDistanceKm: 4000 });
+    expect(config.routeLimits).toEqual({
+      rateLimitMax: 30,
+      rateLimitWindowSeconds: 120,
+      maxDistanceKm: 4000,
+      userRateLimitMax: 20,
+      userRateLimitWindowSeconds: 60,
+    });
   });
 
   it.each(["ROUTE_RATE_LIMIT_MAX", "ROUTE_RATE_LIMIT_WINDOW_SECONDS", "ROUTE_MAX_DISTANCE_KM"])(

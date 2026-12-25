@@ -4,6 +4,7 @@
 // and are held as `Secret` objects that redact themselves (see src/secrets.ts
 // and docs/secrets.md).
 
+import type { AuthConfig } from "./auth.js";
 import { readSecret, type ReadSecretOptions, type Secret } from "./secrets.js";
 
 export type AppEnv = "unit" | "staging" | "preprod" | "prod" | "development";
@@ -22,6 +23,9 @@ export interface RouteLimits {
   /** Route requests one client address may make per window. */
   rateLimitMax: number;
   rateLimitWindowSeconds: number;
+  /** Route requests one signed-in driver may make per window (BR-82), from any address. */
+  userRateLimitMax: number;
+  userRateLimitWindowSeconds: number;
   /** Straight-line distance between origin and destination above which a route is refused. */
   maxDistanceKm: number;
 }
@@ -33,6 +37,12 @@ export interface Config {
   stripeMode: "test" | "live";
   secrets: Secrets;
   routeLimits: RouteLimits;
+  /**
+   * BR-82: the token issuer for driver sign-in. Required in staging, preprod and prod, where
+   * POST /api/route needs a signed-in driver. Unset in development and unit, where the route
+   * stays open so the app works before sign-in is built.
+   */
+  auth?: AuthConfig;
   /**
    * Proxies in front of the API whose X-Forwarded-For entry is trusted (Express "trust proxy").
    * 0 means req.ip is the TCP peer. Deployed environments sit behind a load balancer and the
@@ -47,6 +57,8 @@ export interface Config {
 export const DEFAULT_ROUTE_LIMITS: RouteLimits = {
   rateLimitMax: 20,
   rateLimitWindowSeconds: 60,
+  userRateLimitMax: 20,
+  userRateLimitWindowSeconds: 60,
   // Covers any trip inside the contiguous US (its longest straight line is under 4,700 km).
   maxDistanceKm: 5000,
 };
@@ -117,7 +129,14 @@ export function loadConfig(
     rateLimitMax: positiveInteger(env, "ROUTE_RATE_LIMIT_MAX", DEFAULT_ROUTE_LIMITS.rateLimitMax),
     rateLimitWindowSeconds: positiveInteger(env, "ROUTE_RATE_LIMIT_WINDOW_SECONDS", DEFAULT_ROUTE_LIMITS.rateLimitWindowSeconds),
     maxDistanceKm: positiveInteger(env, "ROUTE_MAX_DISTANCE_KM", DEFAULT_ROUTE_LIMITS.maxDistanceKm),
+    userRateLimitMax: positiveInteger(env, "ROUTE_USER_RATE_LIMIT_MAX", DEFAULT_ROUTE_LIMITS.userRateLimitMax),
+    userRateLimitWindowSeconds: positiveInteger(
+      env,
+      "ROUTE_USER_RATE_LIMIT_WINDOW_SECONDS",
+      DEFAULT_ROUTE_LIMITS.userRateLimitWindowSeconds
+    ),
   };
+  const auth = loadAuthConfig(env, appEnv, deployed);
   const trustProxyHops = nonNegativeInteger(env, "TRUST_PROXY_HOPS", deployed ? 2 : 0);
 
   return {
@@ -127,8 +146,46 @@ export function loadConfig(
     stripeMode,
     secrets,
     routeLimits,
+    ...(auth ? { auth } : {}),
     trustProxyHops,
   };
+}
+
+/** Public values, not secrets: the issuer, the audience (client ID) and the issuer's key URL. */
+export const AUTH_ENV = { issuer: "AUTH_ISSUER", audience: "AUTH_AUDIENCE", jwksUrl: "AUTH_JWKS_URL" } as const;
+
+function loadAuthConfig(env: NodeJS.ProcessEnv, appEnv: AppEnv, deployed: boolean): AuthConfig | undefined {
+  const values = Object.fromEntries(
+    Object.entries(AUTH_ENV).map(([field, name]) => [field, env[name]?.trim() || undefined])
+  ) as Partial<AuthConfig>;
+  const set = Object.values(values).filter(Boolean).length;
+  if (set === 0) {
+    // Fail closed: a deployed route endpoint never runs without sign-in (BR-82).
+    if (deployed) throw new Error(`AUTH_ISSUER, AUTH_AUDIENCE and AUTH_JWKS_URL are required when APP_ENV=${appEnv}`);
+    return undefined;
+  }
+  if (set < 3) {
+    const missing = Object.entries(AUTH_ENV)
+      .filter(([field]) => !values[field as keyof AuthConfig])
+      .map(([, name]) => name);
+    throw new Error(`Driver sign-in is half configured: set ${missing.join(" and ")} too`);
+  }
+  for (const field of ["issuer", "jwksUrl"] as const) {
+    const url = parseUrl(values[field]!);
+    const local = url?.hostname === "localhost" || url?.hostname === "127.0.0.1";
+    if (!url || (url.protocol !== "https:" && !(local && !deployed))) {
+      throw new Error(`${AUTH_ENV[field]} must be an https:// URL${deployed ? "" : " (http://localhost is allowed outside deployed environments)"}`);
+    }
+  }
+  return values as AuthConfig;
+}
+
+function parseUrl(value: string): URL | undefined {
+  try {
+    return new URL(value);
+  } catch {
+    return undefined;
+  }
 }
 
 function positiveInteger(env: NodeJS.ProcessEnv, name: string, fallback: number): number {

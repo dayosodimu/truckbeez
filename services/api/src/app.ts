@@ -1,4 +1,5 @@
 import express, { type ErrorRequestHandler, type Express } from "express";
+import { driverOf, requireDriver, type RequireDriverOptions } from "./auth.js";
 import type { Config } from "./config.js";
 import { createRateLimiter } from "./rateLimit.js";
 import { createRoutingProvider, type RoutingProvider } from "./routing/index.js";
@@ -9,6 +10,8 @@ export interface AppDeps {
   /** Defaults to HERE when HERE_API_KEY is set, else the demo route (development/unit only). */
   routingProvider?: RoutingProvider;
   logger?: RouteLogger;
+  /** Token verification overrides (tests use a local key set instead of the issuer's JWKS). */
+  auth?: RequireDriverOptions;
 }
 
 export function createApp(config: Config, deps: AppDeps = {}): Express {
@@ -19,8 +22,23 @@ export function createApp(config: Config, deps: AppDeps = {}): Express {
   if (config.trustProxyHops > 0) app.set("trust proxy", config.trustProxyHops);
 
   // BR-75: counted before the body is parsed, so a flood is turned away as cheaply as possible.
-  const { rateLimitMax, rateLimitWindowSeconds, maxDistanceKm } = config.routeLimits;
+  const { rateLimitMax, rateLimitWindowSeconds, maxDistanceKm, userRateLimitMax, userRateLimitWindowSeconds } =
+    config.routeLimits;
   app.use("/api/route", createRateLimiter({ max: rateLimitMax, windowMs: rateLimitWindowSeconds * 1000 }));
+
+  // BR-82: a signed-in driver, then a limit per driver (from any address), still before the
+  // body is parsed and long before HERE is called.
+  if (config.auth) {
+    app.use("/api/route", requireDriver(config.auth, deps.auth));
+    app.use(
+      "/api/route",
+      createRateLimiter({
+        max: userRateLimitMax,
+        windowMs: userRateLimitWindowSeconds * 1000,
+        key: (req) => `user:${driverOf(req)!.userId}`,
+      })
+    );
+  }
 
   app.use(express.json({ limit: "100kb" }));
 
