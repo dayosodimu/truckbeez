@@ -48,7 +48,7 @@ jobs:
       run:
         working-directory: e2e/mobile
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
         with:
           node-version: 22
@@ -74,10 +74,10 @@ jobs:
       # Optional. A Maps SDK key restricted to com.beesroute.truckbeez; without it the map is a placeholder.
       GOOGLE_MAPS_ANDROID_API_KEY: ${{ secrets.GOOGLE_MAPS_ANDROID_API_KEY }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Check out the app source
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           ref: ${{ inputs.app_ref || github.sha }}
           path: app-src
