@@ -6,6 +6,8 @@ export const WAIT = {
   /** Cold start on a CI emulator, incl. JS bundle load. */
   launch: 60_000,
   ui: 10_000,
+  /** Parked is confirmed after a 5 s hold plus the GPS-accuracy check (up to ~23 s). */
+  parked: 45_000,
   /** Route request through the API + routing provider. */
   route: 30_000,
 } as const;
