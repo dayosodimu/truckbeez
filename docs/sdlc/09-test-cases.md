@@ -1,6 +1,6 @@
 # 09 Test Cases
 
-The baseline suite has 31 cases, plus 22 API cases for accounts, covering the core P1 requirements; each case ID is linked in the RTM (document 10) and mirrored in Jira (Xray/Zephyr). Automation column: Playwright (PW), Appium (AP), Postman/contract (API), k6, or Manual.
+The baseline suite has 31 cases, plus 33 API cases for accounts, covering the core P1 requirements; each case ID is linked in the RTM (document 10) and mirrored in Jira (Xray/Zephyr). Automation column: Playwright (PW), Appium (AP), Postman/contract (API), k6, or Manual.
 
 ## Mobile — driver app
 
@@ -52,7 +52,7 @@ The baseline suite has 31 cases, plus 22 API cases for accounts, covering the co
 
 ## API — accounts, joining and recovery (BR-3)
 
-Automated in `services/api/test/accounts.test.ts`. All trace to FR-M-01.
+Automated in `services/api/test/accounts.test.ts` (in memory and on PostgreSQL) and, from TC-A-124, `services/api/test/db/postgres.test.ts` (PostgreSQL only). All trace to FR-M-01.
 
 | ID | Checks that |
 | --- | --- |
@@ -78,6 +78,17 @@ Automated in `services/api/test/accounts.test.ts`. All trace to FR-M-01.
 | TC-A-120 | a notice that can't be sent is flagged to support, without logging the contact |
 | TC-A-121 | two accounts joining each other end as one, never none |
 | TC-A-122 | the person asking gets the answer, and a failed message doesn't undo the decision |
+| TC-A-123 | control characters in an id are refused, not a server error |
+| TC-A-124 | running them again, even twice at once, changes nothing |
+| TC-A-125 | a failing migration leaves nothing behind, and an edited one is refused |
+| TC-A-126 | two accounts joining each other end as one |
+| TC-A-127 | a code or sign-up used twice at once works once |
+| TC-A-128 | wrong guesses made at once are all counted, so the code is spent |
+| TC-A-129 | the hourly message cap holds when requests arrive at once |
+| TC-A-130 | accounts survive a restart, with the same truck details |
+| TC-A-131 | no code or token is stored readably |
+| TC-A-132 | expired codes, tokens, sessions and send counts are purged; live ones and accounts stay |
+| TC-A-133 | damaged truck details or a lost database give an error, never a guess or a leak |
 
 ---
 *Part of the [TruckBeez SDLC documentation set](README.md). Status: Draft v0.1 (2026-11-04).*

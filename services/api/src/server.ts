@@ -2,7 +2,9 @@ import { createServer } from "node:http";
 import { Server as SocketServer } from "socket.io";
 import { createApp } from "./app.js";
 import { loadConfig } from "./config.js";
+import { createPool } from "./db/pool.js";
 import { createMemoryAccountStore } from "./modules/accounts/memoryStore.js";
+import { createPostgresAccountStore } from "./modules/accounts/postgresStore.js";
 import { createAccountService, type AccountService } from "./modules/accounts/service.js";
 
 // Config errors name the variable, never its value, so printing the message is safe.
@@ -14,13 +16,20 @@ try {
   console.error(JSON.stringify({ msg: "invalid configuration", error: (err as Error).message }));
   process.exit(1);
 }
-// Accounts run on a developer's machine only: this store forgets everything on restart, and the
-// "sender" prints the code. Deployed environments get no account endpoints until a PostgreSQL
-// store and an SMS/email provider exist (BR-3).
+// Accounts run on a developer's machine only, because the "sender" prints the code. Deployed
+// environments get no account endpoints until an SMS/email provider exists (BR-3). They are kept in
+// PostgreSQL when DATABASE_URL is set (run `npm run migrate` first), else forgotten on restart.
+const pool = config.appEnv === "development" && config.secrets.databaseUrl ? createPool(config.secrets.databaseUrl) : undefined;
 let accounts: AccountService | undefined;
 if (config.appEnv === "development") {
+  const store = pool ? createPostgresAccountStore(pool) : undefined;
+  if (store) {
+    const purge = () =>
+      store.purgeExpired().catch((err: { code?: string }) => console.error(JSON.stringify({ msg: "purge failed", code: err.code })));
+    setInterval(purge, 3_600_000).unref();
+  }
   accounts = createAccountService({
-    store: createMemoryAccountStore(),
+    store: store ?? createMemoryAccountStore(),
     sender: { send: async (_contact, message) => console.log(JSON.stringify({ msg: "dev-only message", message })) },
   });
 }
@@ -43,7 +52,7 @@ httpServer.listen(config.port, () => {
 function shutdown(signal: string) {
   console.log(JSON.stringify({ msg: "shutting down", signal }));
   io.close();
-  httpServer.close(() => process.exit(0));
+  httpServer.close(() => void (pool?.end() ?? Promise.resolve()).finally(() => process.exit(0)));
   setTimeout(() => process.exit(1), 10_000).unref();
 }
 process.on("SIGTERM", () => shutdown("SIGTERM"));

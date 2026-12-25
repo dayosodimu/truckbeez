@@ -25,9 +25,19 @@ PostgreSQL 16 with PostGIS is the system of record; Redis holds only data that c
 | subscriptions | id, fleet_id, stripe_subscription_id, plan, status, current_period_end |  |
 | audit_log | id, actor_id, action, entity, entity_id, ip, created_at | Admin + PII access |
 
-### Still needed for accounts (BR-3)
+### Accounts as built (BR-3)
 
-The account service works against `AccountStore` (`services/api/src/modules/accounts/store.ts`). A PostgreSQL version needs `auth_identities` to be unique on (channel, address), `users.joined_into`, and tables for `auth_challenges`, `auth_tickets`, `sessions` (in place of `refresh_tokens`) and `account_recoveries`. Joins and approvals must each run in one serializable transaction. No migration exists yet.
+`services/api/migrations/0001_accounts.sql` is the schema of record. It differs from the plan above:
+
+- `users` holds one `truck` (jsonb, checked by the shared schema on write and read) and `joined_into`. Email and phone live only in `auth_identities`, unique per (provider, provider_sub). Separate `trucks` and `hazmat_profiles` tables wait until a driver can have several trucks.
+- `sessions` replaces `refresh_tokens`. New: `auth_challenges`, `auth_tickets`, `auth_sends`, `account_recoveries`. Codes and tokens are stored as hashes.
+- Every account action is one serializable transaction, retried when two clash.
+
+| Data | Retention | Mechanism |
+| --- | --- | --- |
+| Codes, tickets, sessions | Until they expire | Hourly purge in the API |
+| Messages sent per contact | 1 hour | Hourly purge in the API |
+| Recovery requests | **Not decided.** Kept for now; they hold phone numbers and emails | None yet |
 
 ## Relationships
 
@@ -67,7 +77,7 @@ The account service works against `AccountStore` (`services/api/src/modules/acco
 
 ## Migrations and backups
 
-- Schema changes through versioned migrations (Prisma Migrate or Knex [Assumption]) reviewed in PRs; never edit the database by hand.
+- Schema changes are numbered SQL files in `services/api/migrations`, reviewed in PRs and run by `npm run migrate` (`node dist/migrate.js` in the image). Never edit the database by hand, or a file that has been applied.
 - RDS automated backups with 14-day point-in-time recovery; weekly restore test in pre-production.
 - Test data: synthetic users and routes seeded per environment; no production PII outside production.
 

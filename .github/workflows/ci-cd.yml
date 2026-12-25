@@ -92,9 +92,39 @@ jobs:
       - name: Test @truckbeez/mobile
         run: npm test -w @truckbeez/mobile
 
+  # The account suite again on real PostgreSQL (same image as staging), plus migration,
+  # concurrency and restart tests (BR-3).
+  database-tests:
+    name: Database tests (PostgreSQL)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgis/postgis:16-3.4-alpine
+        env:
+          POSTGRES_DB: truckbeez_test
+          POSTGRES_USER: truckbeez
+          POSTGRES_HOST_AUTH_METHOD: trust # throwaway, reachable from this job only
+        ports: ["5432:5432"]
+        options: --health-cmd "pg_isready -U truckbeez -d truckbeez_test" --health-interval 5s --health-timeout 3s --health-retries 12
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install from the lockfile (no install scripts)
+        run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Test accounts on PostgreSQL
+        env:
+          TEST_DATABASE_URL: postgres://truckbeez@localhost:5432/truckbeez_test
+        run: npm run test:db -w @truckbeez/api
+
   build-image:
     name: Build, scan and publish image
-    needs: [unit-tests, workspaces]
+    needs: [unit-tests, workspaces, database-tests]
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     permissions:
@@ -116,6 +146,12 @@ jobs:
             -t "$TAG" \
             -f services/api/Dockerfile \
             .
+
+      # deploy.sh runs migrations from this image, so they have to be in it.
+      - name: Check the image carries the migrations
+        run: |
+          docker run --rm --network none --entrypoint node "$TAG" -e \
+            "import('/app/services/api/dist/db/migrations.js').then((m) => { const names = m.loadMigrations().map((x) => x.name); console.log(names); if (!names.length) process.exit(1); })"
 
       - name: Scan image (fail on fixable Critical/High)
         run: |

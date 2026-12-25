@@ -1,6 +1,6 @@
 import type { Contact, TruckProfile } from "@truckbeez/shared";
 
-/** What the account service needs from storage. A PostgreSQL store implements the same interface. */
+/** What the account service needs from storage: PostgreSQL, or memory for unit tests. */
 
 export interface AccountRow {
   id: string;
@@ -68,6 +68,9 @@ export interface AccountTx {
   revokeSessions(accountId: string): Promise<void>;
   getRecovery(reference: string): Promise<RecoveryRow | undefined>;
   putRecovery(row: RecoveryRow): Promise<void>;
+  findRecoveryByCancelHash(hash: string): Promise<RecoveryRow | undefined>;
+  pendingRecoveries(accountId: string): Promise<RecoveryRow[]>;
+  /** Oldest first. */
   listRecoveries(): Promise<RecoveryRow[]>;
   /** Codes sent to this contact since `since`, to cap messages per phone or email. */
   countSends(contact: Contact, since: number): Promise<number>;
@@ -75,6 +78,9 @@ export interface AccountTx {
 }
 
 export interface AccountStore {
-  /** All or nothing, one at a time: a join must never be half done. A throw undoes every write. */
+  /**
+   * All or nothing, as if one at a time: a join must never be half done. A throw undoes every
+   * write. `work` may run more than once, so it must have no effects outside `tx`.
+   */
   transaction<T>(work: (tx: AccountTx) => Promise<T>): Promise<T>;
 }

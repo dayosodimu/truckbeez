@@ -21,27 +21,32 @@
     "test": "vitest run",
     "pretest:routing-safety": "npm run build -w @truckbeez/shared",
     "test:routing-safety": "vitest run -t @routing-safety --reporter=default --reporter=json --outputFile.json=reports/routing-safety.json && node scripts/assert-tests-ran.mjs reports/routing-safety.json 50",
+    "migrate": "tsx src/migrate.ts",
+    "pretest:db": "npm run build -w @truckbeez/shared",
+    "test:db": "vitest run --config vitest.db.config.ts",
     "pretest:unit": "npm run build -w @truckbeez/shared",
     "test:unit": "vitest run --reporter=default --reporter=junit --outputFile.junit=reports/junit.xml"
   },
   "dependencies": {
     "@truckbeez/shared": "*",
     "express": "^5.1.0",
+    "pg": "^8.23.1",
     "socket.io": "^4.8.1",
     "zod": "^3.25.0"
   },
   "devDependencies": {
+    "@eslint/js": "^9.39.5",
     "@types/express": "^5.0.3",
     "@types/node": "^22.15.0",
-    "socket.io-client": "^4.8.1",
-    "supertest": "^7.1.0",
+    "@types/pg": "^8.23.1",
     "@types/supertest": "^6.0.3",
-    "tsx": "^4.19.0",
-    "typescript": "^5.8.0",
-    "vitest": "^3.2.0",
-    "@eslint/js": "^9.39.5",
     "eslint": "^9.39.5",
     "globals": "^16.5.0",
-    "typescript-eslint": "^8.73.0"
+    "socket.io-client": "^4.8.1",
+    "supertest": "^7.1.0",
+    "tsx": "^4.19.0",
+    "typescript": "^5.8.0",
+    "typescript-eslint": "^8.73.0",
+    "vitest": "^3.2.0"
   }
 }
