@@ -132,9 +132,6 @@ export function createAccountService({ store, sender, now = Date.now, logger = c
     return ticket as Extract<TicketRow, { kind: K }>;
   };
 
-  const pendingFor = async (tx: AccountTx, accountId: string) =>
-    (await tx.listRecoveries()).filter((r) => r.accountId === accountId && r.status === "pending");
-
   const closeRecovery = (tx: AccountTx, row: RecoveryRow, status: RecoveryRow["status"], reviewer?: string) =>
     tx.putRecovery({ ...row, status, reviewer, closedAt: now() });
 
@@ -161,7 +158,7 @@ export function createAccountService({ store, sender, now = Date.now, logger = c
           return { status: "new", signupToken };
         }
         // Not cancelled outright: a thief holding a stolen phone can sign in too. Support decides.
-        for (const r of await pendingFor(tx, accountId)) await tx.putRecovery({ ...r, signedInDuringHold: true });
+        for (const r of await tx.pendingRecoveries(accountId)) await tx.putRecovery({ ...r, signedInDuringHold: true });
         return { status: "signedIn", token: await openSession(tx, accountId), account: await view(tx, accountId) };
       });
     },
@@ -258,7 +255,7 @@ export function createAccountService({ store, sender, now = Date.now, logger = c
         await tx.revokeSessions(other.id);
         // The driver just proved they can get into both, so neither needs recovering.
         for (const id of [accountId, other.id])
-          for (const r of await pendingFor(tx, id)) await closeRecovery(tx, r, "cancelled");
+          for (const r of await tx.pendingRecoveries(id)) await closeRecovery(tx, r, "cancelled");
         return view(tx, accountId);
       }),
 
@@ -274,7 +271,7 @@ export function createAccountService({ store, sender, now = Date.now, logger = c
       const cancelToken = newToken();
       const notify = await store.transaction(async (tx) => {
         const accountId = await tx.ownerOf(lost!);
-        if (accountId && (await pendingFor(tx, accountId)).length >= MAX_PENDING_RECOVERIES) return [];
+        if (accountId && (await tx.pendingRecoveries(accountId)).length >= MAX_PENDING_RECOVERIES) return [];
         await tx.putRecovery({
           reference,
           lost: lost!,
@@ -306,7 +303,7 @@ export function createAccountService({ store, sender, now = Date.now, logger = c
     /** "This wasn't me", from the notice. */
     cancelRecovery: (cancelToken: string): Promise<void> =>
       store.transaction(async (tx) => {
-        const row = (await tx.listRecoveries()).find((r) => r.cancelHash === hash(cancelToken));
+        const row = await tx.findRecoveryByCancelHash(hash(cancelToken));
         if (!row) throw new AccountError(404, "NOT_FOUND", M.notFound);
         if (row.status !== "pending") throw new AccountError(409, "RECOVERY_CLOSED", M.recoveryClosed);
         await closeRecovery(tx, row, "cancelled");
@@ -315,9 +312,7 @@ export function createAccountService({ store, sender, now = Date.now, logger = c
     /** Support's queue. The cancel hash stays inside. */
     listRecoveries: () =>
       store.transaction(async (tx) =>
-        (await tx.listRecoveries())
-          .sort((a, b) => a.createdAt - b.createdAt)
-          .map(({ cancelHash: _hidden, ...row }) => ({ ...row, accountFound: Boolean(row.accountId) }))
+        (await tx.listRecoveries()).map(({ cancelHash: _hidden, ...row }) => ({ ...row, accountFound: Boolean(row.accountId) }))
       ),
 
     async rejectRecovery(reference: string, reviewer: string): Promise<void> {
@@ -351,7 +346,7 @@ export function createAccountService({ store, sender, now = Date.now, logger = c
         await tx.removeContact(row.lost);
         await tx.putContact(row.newContact, accountId);
         await tx.revokeSessions(accountId);
-        for (const other of await pendingFor(tx, accountId))
+        for (const other of await tx.pendingRecoveries(accountId))
           if (other.reference !== reference) await closeRecovery(tx, other, "rejected", reviewer);
         await closeRecovery(tx, row, "approved", reviewer);
         return row;

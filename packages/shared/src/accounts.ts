@@ -20,7 +20,8 @@ export type Contact = z.infer<typeof contactSchema>;
 
 export const CODE_TTL_SECONDS = 600;
 
-const idSchema = z.string().min(1).max(100);
+/** Ids and tokens we made: UUIDs and base64url. Nothing else can match, so nothing else gets through. */
+const idSchema = z.string().regex(/^[\w-]{1,100}$/);
 const codeSchema = z.string().regex(/^\d{6}$/, "Enter the 6-digit code.");
 
 /** `POST /api/auth/code/request` and `POST /api/me/join/request`. */
@@ -40,7 +41,7 @@ export const recoveryCancelSchema = z.object({ cancelToken: idSchema }).strict()
 export const recoveryDecisionSchema = z
   .object({
     /** The support person, for the record. */
-    reviewer: z.string().trim().min(1).max(100),
+    reviewer: z.string().trim().regex(/^\P{Cc}{1,100}$/u),
     /** Needed when someone signed in to the account during the hold: check who before approving. */
     signInChecked: z.boolean().optional(),
   })

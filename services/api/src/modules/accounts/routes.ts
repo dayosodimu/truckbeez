@@ -83,6 +83,12 @@ export function createAccountsRouter(accounts: AccountService, supportKey?: Secr
   router.post("/me/join/verify", handle(codeVerifySchema, (b, _req, res) => accounts.verifyJoin(me(res).id, b.challengeId, b.code)));
   router.post("/me/join/confirm", handle(joinConfirmSchema, (b, _req, res) => accounts.confirmJoin(me(res).id, b.joinToken, b.keepTruck)));
 
+  // PostgreSQL refuses some characters a URL can carry (a NUL), so only our own format gets that far.
+  router.param("reference", (_req, res, next, reference: string) => {
+    if (/^TB-[0-9A-F]{10}$/.test(reference)) next();
+    else sendError(res, 404, "NOT_FOUND", M.notFound);
+  });
+
   if (supportKey) {
     const expected = digest(supportKey.reveal());
     router.use("/support", (req, res, next) => {

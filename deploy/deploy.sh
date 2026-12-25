@@ -41,9 +41,10 @@ compose() { API_IMAGE="$1" docker compose --env-file "$ENV_FILE" -p "$PROJECT" "
 echo "==> [$ENVIRONMENT] deploying $IMAGE (previous: ${PREVIOUS_IMAGE:-none})"
 compose "$IMAGE" pull api
 
-# TODO(TB-xxx): run DB migrations here as a separate one-off container, e.g.
-#   compose "$IMAGE" run --rm api node dist/migrate.js
-# Migrations must be backward compatible with the previous image so rollback stays safe.
+# Database changes run first, in a one-off container. If they fail, the script stops here (set -e)
+# and the current version keeps running. Migrations must be backward compatible with the previous
+# image so rollback stays safe.
+compose "$IMAGE" run --rm -T api node dist/migrate.js
 
 if compose "$IMAGE" up -d --remove-orphans --wait --wait-timeout 120; then
   # Confirm the edge is serving and the expected build answered.

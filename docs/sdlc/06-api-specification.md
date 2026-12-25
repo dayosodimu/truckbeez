@@ -60,7 +60,7 @@ Mounted under `/api`, next to `/api/route`. Contracts: `packages/shared/src/acco
 
 New error codes: `UNAUTHORIZED`, `CODE_WRONG`, `CODE_EXPIRED`, `CODE_NOT_SENT`, `ALREADY_LINKED`, `TRUCK_CHOICE_REQUIRED`, `JOIN_STALE`, `RECOVERY_NOT_READY`, `RECOVERY_CLOSED`, `RECOVERY_NO_ACCOUNT`, `RECOVERY_SIGN_IN_CHECK`, `CONTACT_IN_USE`.
 
-**Not deployable yet:** the only store is in memory, so these endpoints exist in development only. A PostgreSQL store (see 07) and an SMS/email provider come first.
+**Not deployable yet:** these endpoints exist in development only, until an SMS/email provider is connected. Accounts are stored in PostgreSQL (see 07).
 
 ## Example: calculate a route
 

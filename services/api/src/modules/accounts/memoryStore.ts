@@ -38,7 +38,9 @@ export function createMemoryAccountStore(): AccountStore {
     },
     getRecovery: async (ref) => structuredClone(s.recoveries.get(ref)),
     putRecovery: async (row) => void s.recoveries.set(row.reference, structuredClone(row)),
-    listRecoveries: async () => structuredClone([...s.recoveries.values()]),
+    findRecoveryByCancelHash: async (hash) => structuredClone([...s.recoveries.values()].find((r) => r.cancelHash === hash)),
+    pendingRecoveries: async (id) => structuredClone([...s.recoveries.values()].filter((r) => r.accountId === id && r.status === "pending")),
+    listRecoveries: async () => structuredClone([...s.recoveries.values()].sort((a, b) => a.createdAt - b.createdAt)),
     countSends: async (c, since) => (s.sends.get(key(c)) ?? []).filter((t) => t > since).length,
     recordSend: async (c, at) => void s.sends.set(key(c), [...(s.sends.get(key(c)) ?? []), at]),
   });

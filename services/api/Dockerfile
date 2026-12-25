@@ -97,6 +97,7 @@ COPY --from=prod-deps /app/node_modules ./node_modules
 COPY --from=deps /app/packages/shared/package.json ./packages/shared/
 COPY --from=deps /app/packages/shared/dist ./packages/shared/dist
 COPY --from=build /app/services/api/dist ./services/api/dist
+COPY services/api/migrations ./services/api/migrations
 COPY services/api/package.json ./services/api/
 WORKDIR /app/services/api
 USER node

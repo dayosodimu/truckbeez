@@ -1,13 +1,13 @@
 /**
  * Driver accounts: joining two accounts and recovering a lost phone or email.
- * Traceability: FR-M-01, BR-3, TC-A-101 to TC-A-122.
+ * Traceability: FR-M-01, BR-3, TC-A-101 to TC-A-123.
+ * Runs in memory (npm test) and on PostgreSQL (npm run test:db).
  */
 import request from "supertest";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Contact, TruckProfile } from "@truckbeez/shared";
 import { createApp } from "../src/app.js";
 import { loadConfig } from "../src/config.js";
-import { createMemoryAccountStore } from "../src/modules/accounts/memoryStore.js";
 import {
   createAccountService,
   MAX_CODE_ATTEMPTS,
@@ -16,6 +16,7 @@ import {
   truckFingerprint,
   type AccountMessage,
 } from "../src/modules/accounts/service.js";
+import { createTestStore, resetTestStore } from "./helpers/accountStore.js";
 import { fakeSecret } from "./helpers/fakeSecrets.js";
 import { DRY_VAN } from "./helpers/here.js";
 
@@ -31,7 +32,7 @@ function setup({ supportKey = fakeSecret() as string | null } = {}) {
   const failing = new Set<string>();
   const logger = { warn: vi.fn() };
   const accounts = createAccountService({
-    store: createMemoryAccountStore(),
+    store: createTestStore(),
     sender: {
       send: async (contact, message) => {
         if (failing.has(contact.to)) throw new Error("provider down");
@@ -80,6 +81,7 @@ function setup({ supportKey = fakeSecret() as string | null } = {}) {
   };
 }
 
+beforeEach(resetTestStore);
 afterEach(() => vi.restoreAllMocks());
 
 describe("sign-in codes", () => {
@@ -343,6 +345,14 @@ it("TC-A-122 the person asking gets the answer, and a failed message doesn't und
   expect((await t.decide(second, "approve")).status).toBe(204);
   t.failing.clear();
   expect((await t.signIn(EMAIL)).status).toBe("signedIn");
+});
+
+it("TC-A-123 control characters in an id are refused, not a server error [FR-M-01]", async () => {
+  const t = setup();
+  const nul = String.fromCharCode(0);
+  expect((await t.call("post", "/auth/code/verify", { challengeId: `a${nul}`, code: "123456" })).status).toBe(400);
+  expect((await t.call("post", "/support/recoveries/TB-%00/approve", { reviewer: "Sam" }, t.supportKey!)).status).toBe(404);
+  expect((await t.call("post", "/support/recoveries/TB-0123456789/approve", { reviewer: `S${nul}` }, t.supportKey!)).status).toBe(400);
 });
 
 it("BR-3 no account endpoint exists unless accounts are switched on", async () => {
