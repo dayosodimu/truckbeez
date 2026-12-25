@@ -12,4 +12,6 @@ status=$?
 # The crash buffer holds Java FATAL EXCEPTIONs (e.g. a missing Maps key) and native crashes.
 adb logcat -d -b crash > reports/logs/crash.txt 2>&1 || true
 adb logcat -d -s ReactNativeJS:V AndroidRuntime:E > reports/logs/react-native.txt 2>&1 || true
+# "App isn't responding" dialogs: which process froze, and what its main thread was doing.
+adb logcat -d | grep -E "ANR in |am_anr|Input dispatching timed out|Reason: " > reports/logs/anr.txt 2>&1 || true
 exit $status

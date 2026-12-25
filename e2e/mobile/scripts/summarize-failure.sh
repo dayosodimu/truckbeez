@@ -15,6 +15,15 @@ section "React Native / AndroidRuntime errors (last 40 lines)"
 if [ -s reports/logs/react-native.txt ]; then tail -n 40 reports/logs/react-native.txt | tee -a "$out"; else echo "(none)" | tee -a "$out"; fi
 end
 
+section "App not responding (ANR) records"
+if [ -s reports/logs/anr.txt ]; then head -n 30 reports/logs/anr.txt | tee -a "$out"; else echo "(none)" | tee -a "$out"; fi
+end
+
+section "Text on screen when the first test failed (dialogs, titles)"
+src0="$(ls -1 reports/allure-results/*-attachment.xml 2>/dev/null | head -n 1)"
+if [ -n "$src0" ]; then grep -o ' text="[^"]\+"' "$src0" | sed 's/^ text="//; s/"$//' | head -n 20 | tee -a "$out"; else echo "(no page source attached)" | tee -a "$out"; fi
+end
+
 section "testIDs (resource-id) on screen when the first test failed"
 src="$(ls -1 reports/allure-results/*-attachment.xml 2>/dev/null | head -n 1)"
 if [ -n "$src" ]; then
