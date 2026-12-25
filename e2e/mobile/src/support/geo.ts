@@ -75,3 +75,30 @@ export function adbGeoFixArgs(fix: Fix): string[] {
   const knots = fix.speedMps * 1.943844;
   return ["emu", "geo", "fix", fix.lng.toFixed(6), fix.lat.toFixed(6), fix.altitude.toFixed(0), "12", knots.toFixed(1)];
 }
+
+
+/**
+ * Keep the device "parked" at one spot: a stationary fix every second until stopped.
+ * The app only treats the truck as parked after steady low-speed fixes (5 s hold plus an
+ * accuracy check, up to about 23 s), and a 5 s gap counts as moving again (BR-29 §7), so a
+ * single fix is not enough for any test that types or opens the editor (BR-86).
+ */
+export function holdPosition(fix: Pick<Fix, "lat" | "lng">, intervalMs = 1_000): () => Promise<void> {
+  let stopped = false;
+  let inFlight: Promise<void> | undefined;
+  const tick = () => {
+    if (stopped || inFlight) return;
+    inFlight = setLocation({ ...fix, speedMps: 0 })
+      .catch((err: unknown) => console.warn(`[e2e] holdPosition fix failed: ${String(err)}`))
+      .finally(() => {
+        inFlight = undefined;
+      });
+  };
+  tick();
+  const timer = setInterval(tick, intervalMs);
+  return async () => {
+    stopped = true;
+    clearInterval(timer);
+    await inFlight;
+  };
+}

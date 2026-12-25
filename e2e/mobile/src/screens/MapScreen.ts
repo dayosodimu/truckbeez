@@ -37,6 +37,9 @@ class MapScreenObject extends BaseScreen {
   get setTruck() {
     return byTestId(TID.route.setTruck);
   }
+  get parkToPlan() {
+    return byTestId(TID.route.parkToPlan);
+  }
   get summary() {
     return byTestId(TID.route.summary);
   }
@@ -58,6 +61,14 @@ class MapScreenObject extends BaseScreen {
       timeoutMsg: `Neither "${TID.map.view}" nor "${TID.map.unavailable}" displayed`,
     });
     return this;
+  }
+
+  /** Trip entry is unlocked: the app has confirmed the truck is parked (BR-29 §7, NFR-10). */
+  async waitUntilParked(timeout: number = WAIT.parked) {
+    await this.origin.waitForDisplayed({
+      timeout,
+      timeoutMsg: `Trip entry still locked after ${timeout} ms (is a holdPosition() running?)`,
+    });
   }
 
   /** Type a trip as "lat, lng" (UC-03 until destination search lands) and ask for a route. */
