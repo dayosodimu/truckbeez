@@ -12,6 +12,7 @@
 | `REDIS_URL` (contains the Redis password) | API | `ENV_FILE` | staging, preprod, prod |
 | `POSTGRES_PASSWORD`, `REDIS_PASSWORD` | containerised data stores | `ENV_FILE` (staging, preprod) | staging, preprod |
 | `HERE_API_KEY` | API → HERE Routing v8 (ADR-0001) | `ENV_FILE`; repo secret `HERE_API_KEY` for the live routing-safety suite | once routing ships |
+| `SUPPORT_API_KEY` | Support staff → account recovery endpoints (BR-3). Unset: the endpoints do not exist | `ENV_FILE` | once accounts ship |
 | `STRIPE_SECRET_KEY` | API → Stripe | `ENV_FILE`: test key everywhere except prod | once billing ships |
 | `STRIPE_WEBHOOK_SECRET` | API (verifies Stripe webhooks) | `ENV_FILE` | once billing ships |
 | `DEPLOY_SSH_KEY`, `DEPLOY_KNOWN_HOSTS`, `DEPLOY_HOST`, `DEPLOY_USER` | deploy workflow | GitHub environment secrets | deploys |

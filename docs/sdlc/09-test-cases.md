@@ -1,6 +1,6 @@
 # 09 Test Cases
 
-The baseline suite has 31 cases covering the core P1 requirements; each case ID is linked in the RTM (document 10) and mirrored in Jira (Xray/Zephyr). Automation column: Playwright (PW), Appium (AP), Postman/contract (API), k6, or Manual.
+The baseline suite has 31 cases, plus 22 API cases for accounts, covering the core P1 requirements; each case ID is linked in the RTM (document 10) and mirrored in Jira (Xray/Zephyr). Automation column: Playwright (PW), Appium (AP), Postman/contract (API), k6, or Manual.
 
 ## Mobile — driver app
 
@@ -49,6 +49,35 @@ The baseline suite has 31 cases covering the core P1 requirements; each case ID 
 | TC-A-002 | Auth required | NFR-07 | Call protected endpoints without token | 401 on every endpoint | P1 | API |
 | TC-A-003 | Hazard expiry | FR-A-03 | Create hazard, no votes, advance 60 min | Status expired; hazard:expired emitted | P1 | API |
 | TC-P-001 | Load: 20k concurrent drivers | NFR-06, NFR-01 | k6: 20k sockets sending every 5 s + 300 route calls/min for 30 min | Error rate < 0.5%; REST p95 ≤ 300 ms; route p95 ≤ 3 s | P1 | k6 |
+
+## API — accounts, joining and recovery (BR-3)
+
+Automated in `services/api/test/accounts.test.ts`. All trace to FR-M-01.
+
+| ID | Checks that |
+| --- | --- |
+| TC-A-101 | a new contact makes no account until the driver says they're new |
+| TC-A-102 | a code expires after 10 minutes and works once |
+| TC-A-103 | wrong guesses are counted, then the right code stops working too |
+| TC-A-104 | one phone or email gets a limited number of codes an hour |
+| TC-A-105 | bad input is refused without echoing it, and email case doesn't make a second account |
+| TC-A-106 | a failed send is reported, and /me needs a valid token |
+| TC-A-107 | an unused contact is added to the signed-in account |
+| TC-A-108 | keeping either account's truck leaves one account with both ways in |
+| TC-A-109 | different trucks are never picked for the driver |
+| TC-A-110 | the only truck is kept without asking |
+| TC-A-111 | a truck edited after the driver saw it stops the join |
+| TC-A-112 | codes and join tokens only work for the account and action they were made for |
+| TC-A-113 | the same truck details match whatever order they were entered in |
+| TC-A-114 | the answer is the same whether or not the account exists |
+| TC-A-115 | support can approve only after the wait; the new contact replaces the old and signs others out |
+| TC-A-116 | the owner can stop it from the notice |
+| TC-A-117 | a sign-in during the wait has to be checked before approval |
+| TC-A-118 | approval never takes a contact from another account, and rejecting changes nothing |
+| TC-A-119 | support endpoints need the key, and don't exist without one |
+| TC-A-120 | a notice that can't be sent is flagged to support, without logging the contact |
+| TC-A-121 | two accounts joining each other end as one, never none |
+| TC-A-122 | the person asking gets the answer, and a failed message doesn't undo the decision |
 
 ---
 *Part of the [TruckBeez SDLC documentation set](README.md). Status: Draft v0.1 (2026-11-04).*

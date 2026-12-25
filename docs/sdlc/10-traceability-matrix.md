@@ -6,7 +6,7 @@
 
 | Req | Business req | Design (screen / API / table) | Test cases | Coverage |
 | --- | --- | --- | --- | --- |
-| FR-M-01 | BR-04 | M-S01; /auth/*; users, auth_identities | TC-M-001, TC-M-002 | Covered |
+| FR-M-01 | BR-04 | M-S01; /auth/*; users, auth_identities | TC-M-001, TC-M-002, TC-A-101 to TC-A-122 | Partial: API for codes, joining and recovery is tested; app screens, Apple and Google are not built |
 | FR-M-02 | BR-01 | M-S03; /trucks; trucks | TC-M-003, TC-M-004 | Covered |
 | FR-M-03 | BR-02 | M-S05; /routes; hazmat_profiles | TC-M-006 | Covered |
 | FR-M-04 | BR-01 | M-S04; /places/search | TC-M-007 | Partial |

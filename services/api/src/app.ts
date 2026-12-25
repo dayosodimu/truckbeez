@@ -1,4 +1,6 @@
 import express, { type ErrorRequestHandler, type Express } from "express";
+import { createAccountsRouter } from "./modules/accounts/routes.js";
+import type { AccountService } from "./modules/accounts/service.js";
 import type { Config } from "./config.js";
 import { createRateLimiter } from "./rateLimit.js";
 import { createRoutingProvider, type RoutingProvider } from "./routing/index.js";
@@ -9,6 +11,8 @@ export interface AppDeps {
   /** Defaults to HERE when HERE_API_KEY is set, else the demo route (development/unit only). */
   routingProvider?: RoutingProvider;
   logger?: RouteLogger;
+  /** Driver accounts (BR-3). Left out, none of the account endpoints exist. */
+  accounts?: AccountService;
 }
 
 export function createApp(config: Config, deps: AppDeps = {}): Express {
@@ -39,6 +43,8 @@ export function createApp(config: Config, deps: AppDeps = {}): Express {
     "/api/route",
     createRouteRouter(routingProvider, deps.logger, Object.values(config.secrets), { maxDistanceKm })
   );
+
+  if (deps.accounts) app.use("/api", createAccountsRouter(deps.accounts, config.secrets.supportApiKey));
 
   app.use((_req, res) => {
     sendError(res, 404, "NOT_FOUND", "Not found.");

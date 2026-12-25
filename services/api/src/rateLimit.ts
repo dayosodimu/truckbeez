@@ -12,6 +12,8 @@ export interface RateLimitOptions {
    * HERE bill or the API's memory (fail closed).
    */
   maxClients?: number;
+  /** Driver-facing 429 text. Defaults to the route-planning one. */
+  message?: string;
   now?: () => number;
 }
 
@@ -29,6 +31,7 @@ export function createRateLimiter({
   max,
   windowMs,
   maxClients = DEFAULT_MAX_CLIENTS,
+  message = MESSAGES.rateLimited,
   now = Date.now,
 }: RateLimitOptions): RequestHandler {
   const windows = new Map<string, { start: number; count: number }>();
@@ -51,7 +54,7 @@ export function createRateLimiter({
       if (!w && windows.size >= maxClients) sweep(t);
       if (!w && windows.size >= maxClients) {
         res.set("Retry-After", String(Math.max(1, Math.ceil(windowMs / 1000))));
-        sendError(res, 429, "RATE_LIMITED", MESSAGES.rateLimited);
+        sendError(res, 429, "RATE_LIMITED", message);
         return;
       }
       w = { start: t, count: 0 };
@@ -61,7 +64,7 @@ export function createRateLimiter({
     w.count += 1;
     if (w.count > max) {
       res.set("Retry-After", String(Math.max(1, Math.ceil((w.start + windowMs - t) / 1000))));
-      sendError(res, 429, "RATE_LIMITED", MESSAGES.rateLimited);
+      sendError(res, 429, "RATE_LIMITED", message);
       return;
     }
     next();
